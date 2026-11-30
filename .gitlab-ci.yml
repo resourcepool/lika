@@ -37,7 +37,7 @@ cache:
 
 test-api:
   stage: test
-  image: eclipse-temurin:21-jdk
+  image: eclipse-temurin:21.0.13_9-jdk-resolute
   extends: .test-rules
   script:
     - cd api
@@ -98,9 +98,9 @@ test-web:
 # ===============================
 
 .docker:
-  image: docker:27
+  image: docker:27.5.1
   services:
-    - docker:27-dind
+    - docker:27.5.1-dind
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
