@@ -1,13 +1,22 @@
 package li.lika.webapp
 
 import org.junit.jupiter.api.Assertions.*
+import li.lika.common.persistence.DeeplinkDao
+import li.lika.core.services.DeeplinkService
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
 class PublicLinksTest : ApiTestSupport() {
+
+    @Autowired
+    lateinit var deeplinkService: DeeplinkService
+
+    @Autowired
+    lateinit var deeplinkDao: DeeplinkDao
 
     private fun visit(slug: String) = mvc.perform(get("/$slug").header("Host", STANDARD_HOST))
 
@@ -72,5 +81,17 @@ class PublicLinksTest : ApiTestSupport() {
 
         val lastDay = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("expiry" to mapOf("expiryDate" to LocalDate.now().toString())))!!
         visit(lastDay["slug"].asText()).andExpect(status().isFound)
+    }
+
+    // Runs at startup and every night, outside any transaction
+    @Test
+    fun `the daily cleanup deletes links expired for more than a day`() {
+        val old = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("expiry" to mapOf("expiryDate" to LocalDate.now().minusDays(2).toString())))!!
+        val lastDay = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("expiry" to mapOf("expiryDate" to LocalDate.now().toString())))!!
+
+        deeplinkService.cleanExpiredDaily()
+
+        assertNull(deeplinkDao.findOne(old["id"].asText()))
+        assertNotNull(deeplinkDao.findOne(lastDay["id"].asText()))
     }
 }
