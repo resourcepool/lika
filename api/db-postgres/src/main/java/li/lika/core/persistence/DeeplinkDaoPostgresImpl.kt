@@ -1,6 +1,6 @@
 package li.lika.core.persistence
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import li.lika.common.models.Deeplink
 import li.lika.common.models.dtos.PageRequest
 import li.lika.common.models.dtos.PageResponse
@@ -10,7 +10,7 @@ import li.lika.core.persistence.repository.PermalinkRepository
 import li.lika.core.persistence.repository.utils.DeeplinkSpecifications
 import li.lika.core.persistence.repository.utils.toPageResponse
 import li.lika.core.persistence.repository.utils.toSpringSort
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Repository
 import java.io.IOException
 import java.time.LocalDate
@@ -19,7 +19,7 @@ import org.springframework.data.domain.PageRequest as SpringPageRequest
 
 @Repository
 class DeeplinkDaoPostgresImpl(private val repository: PermalinkRepository, private val mapper: ObjectMapper) : DeeplinkDao {
-    private val logger = KotlinLogging.logger { }
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     override fun findOne(id: String): Deeplink? {
         val r = repository.findById(id)

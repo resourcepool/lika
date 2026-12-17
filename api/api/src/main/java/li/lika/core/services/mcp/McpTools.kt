@@ -1,6 +1,6 @@
 package li.lika.core.services.mcp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import li.lika.common.models.*
 import li.lika.common.models.dtos.PageRequest
 import li.lika.common.models.dtos.Sort
@@ -239,7 +239,7 @@ class McpTools(
             call = { p, a ->
                 val domainsArg = a.arg("domains")
                 val changes = HashMap<String, DomainRole?>()
-                domainsArg?.fields()?.forEach { (id, role) -> changes[id] = if (role.isNull) null else DomainRole.parse(role.asText()) }
+                domainsArg?.properties()?.forEach { (id, role) -> changes[id] = if (role.isNull) null else DomainRole.parse(role.asString()) }
                 users.updateAccess(p, a.need("userId"), AccessUpdate(a.arg("admin")?.takeIf { !it.isNull }?.asBoolean(), changes))
             }
         ),
@@ -419,7 +419,7 @@ class McpTools(
 
     private fun JsonNode.arg(name: String): JsonNode? = this.path(name).takeIf { !it.isMissingNode }
 
-    private fun JsonNode.text(name: String): String? = arg(name)?.takeIf { !it.isNull }?.asText()?.takeIf { it.isNotBlank() }
+    private fun JsonNode.text(name: String): String? = arg(name)?.takeIf { !it.isNull }?.asString()?.takeIf { it.isNotBlank() }
 
     private fun JsonNode.need(name: String): String = text(name) ?: throw IllegalArgumentException("$name is required")
 
@@ -428,8 +428,8 @@ class McpTools(
     private fun JsonNode.bool(name: String): Boolean = arg(name)?.asBoolean(false) ?: false
 
     private fun JsonNode.stringMap(name: String): Map<String, String>? =
-        arg(name)?.takeIf { it.isObject }?.let { node -> node.fields().asSequence().associate { it.key to it.value.asText() } }
+        arg(name)?.takeIf { it.isObject }?.let { node -> node.properties().asSequence().associate { it.key to it.value.asString() } }
 
     private fun JsonNode.roles(name: String): Map<String, DomainRole> =
-        arg(name)?.takeIf { it.isObject }?.fields()?.asSequence()?.associate { it.key to DomainRole.parse(it.value.asText()) } ?: emptyMap()
+        arg(name)?.takeIf { it.isObject }?.properties()?.asSequence()?.associate { it.key to DomainRole.parse(it.value.asString()) } ?: emptyMap()
 }

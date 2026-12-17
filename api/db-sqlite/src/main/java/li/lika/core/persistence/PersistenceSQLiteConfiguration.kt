@@ -2,7 +2,7 @@ package li.lika.core.persistence
 
 import jakarta.annotation.PostConstruct
 import li.lika.core.persistence.props.SQLiteProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -17,7 +17,7 @@ import javax.sql.DataSource
 @EnableConfigurationProperties(SQLiteProperties::class)
 class PersistenceSQLiteConfiguration {
 
-    val logger = KotlinLogging.logger {}
+    val logger = LoggerFactory.getLogger(javaClass)
 
     @PostConstruct
     fun init() {

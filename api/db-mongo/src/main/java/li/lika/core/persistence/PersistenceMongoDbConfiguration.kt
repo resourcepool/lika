@@ -7,7 +7,7 @@ import com.mongodb.ServerAddress
 import com.mongodb.client.MongoClient
 import com.mongodb.client.MongoClients
 import li.lika.core.props.MongoProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -17,7 +17,7 @@ import org.springframework.data.mongodb.core.MongoTemplate
 @EnableConfigurationProperties(MongoProperties::class)
 class PersistenceMongoDbConfiguration {
 
-    val logger = KotlinLogging.logger {}
+    val logger = LoggerFactory.getLogger(javaClass)
 
     @Bean
     fun mongoClient(mongoProperties: MongoProperties): MongoClient {

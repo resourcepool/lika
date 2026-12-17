@@ -19,7 +19,7 @@ class LinkNotFoundLogTest : ApiTestSupport() {
     @Test
     fun `an unknown slug logs the domain looked up and the headers it came from`(output: CapturedOutput) {
         val domain = createDomain()
-        val host = domain["host"].asText()
+        val host = domain["host"].asString()
         mvc.perform(get("/nope-xyz").header("Host", "lika-origin.test").header(CDN_HOST_HEADER, host))
         assertTrue(output.out.contains("Link not found: no link /nope-xyz on domain $host (id ${domain.id})"), output.out.takeLast(800))
         assertTrue(output.out.contains("GET /nope-xyz; $CDN_HOST_HEADER=$host, X-Forwarded-Host=-, Host=lika-origin.test; domain looked up: $host"))
@@ -35,9 +35,9 @@ class LinkNotFoundLogTest : ApiTestSupport() {
     fun `an expired link says when it expired`(output: CapturedOutput) {
         val domain = createDomain()
         val yesterday = LocalDate.now().minusDays(1)
-        val slug = createLink(ADMIN_TOKEN, domain.id, mapOf("expiry" to mapOf("expiryDate" to yesterday.toString())))!!["slug"].asText()
-        mvc.perform(get("/$slug").header("Host", domain["host"].asText()))
-        assertTrue(output.out.contains("/$slug on ${domain["host"].asText()} expired on $yesterday"))
+        val slug = createLink(ADMIN_TOKEN, domain.id, mapOf("expiry" to mapOf("expiryDate" to yesterday.toString())))!!["slug"].asString()
+        mvc.perform(get("/$slug").header("Host", domain["host"].asString()))
+        assertTrue(output.out.contains("/$slug on ${domain["host"].asString()} expired on $yesterday"))
     }
 
 
@@ -47,8 +47,8 @@ class LinkNotFoundLogTest : ApiTestSupport() {
         val link = createLink(ADMIN_TOKEN, hidden.id)!!
         val outsider = createKey(mapOf(createDomain().id to "viewer"))
         val body = call(outsider.secret, get("/api/links/${link.id}"), 404)!!
-        assertFalse(body.toString().contains(hidden["host"].asText()))
-        assertEquals("slug-not-found", body["errorCode"].asText())
-        assertTrue(output.out.contains("link ${link.id} is on ${hidden["host"].asText()}, which ${outsider["key"]["name"].asText()}"))
+        assertFalse(body.toString().contains(hidden["host"].asString()))
+        assertEquals("slug-not-found", body["errorCode"].asString())
+        assertTrue(output.out.contains("link ${link.id} is on ${hidden["host"].asString()}, which ${outsider["key"]["name"].asString()}"))
     }
 }

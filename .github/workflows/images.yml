@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
       # The jar (in-memory database) also serves the web end-to-end tests
@@ -71,7 +71,7 @@ jobs:
   test-web:
     runs-on: ubuntu-24.04
     needs: test-api
-    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       LIKA_API_URL: http://localhost:8080
       LIKA_SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
@@ -91,7 +91,7 @@ jobs:
           path: ~/.npm
           key: npm-${{ hashFiles('web/package-lock.json') }}
       - name: Install a JRE
-        run: apt-get update -qq && apt-get install -y -qq openjdk-21-jre-headless curl > /dev/null
+        run: apt-get update -qq && apt-get install -y -qq openjdk-25-jre-headless curl > /dev/null
       - name: Start the API
         run: java -jar api/api/build/libs/api.jar > api.log 2>&1 &
       - name: Lint, typecheck, unit tests and build

@@ -34,7 +34,9 @@ class ApiKeyService(
     /** Cached by secret hash: used on every request made with a key */
     fun findBySecret(secret: String): ApiKey? {
         val hash = Secrets.sha256(secret)
-        return cacheManager.getCache(KEYS_CACHE)?.get(hash) { keyDao.findBySecretHash(hash) } ?: keyDao.findBySecretHash(hash)
+        val cache = cacheManager.getCache(KEYS_CACHE)
+        cache?.get(hash, ApiKey::class.java)?.let { return it }
+        return keyDao.findBySecretHash(hash)?.also { cache?.put(hash, it) }
     }
 
     /** Records when the key was last used, at most every few minutes */

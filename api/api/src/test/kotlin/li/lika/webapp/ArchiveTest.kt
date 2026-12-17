@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
@@ -21,24 +21,24 @@ class ArchiveTest : ApiTestSupport() {
             "targetUrl" to "https://example.com", "domainId" to domain.id, "slug" to "meta",
             "metadata" to mapOf("campaign" to "spring"), "options" to mapOf("password" to mapOf("password" to "pw"))
         )))!!
-        val host = domain["host"].asText()
+        val host = domain["host"].asString()
 
         val archive = export()
         assertEquals(3, archive["version"].asInt())
         assertEquals(0, archive["accounts"].size())
-        val exportedUser = archive["users"].first { it["email"].asText() == user.email }
-        assertEquals("manager", exportedUser["domains"][host].asText())
-        assertTrue(exportedUser["passwordHash"].asText().startsWith("$2"))
-        val exportedKey = archive["apiKeys"].first { it["name"].asText() == key["key"]["name"].asText() }
-        assertEquals("editor", exportedKey["domains"][host].asText())
-        assertEquals(64, exportedKey["secretHash"].asText().length)
+        val exportedUser = archive["users"].first { it["email"].asString() == user.email }
+        assertEquals("manager", exportedUser["domains"][host].asString())
+        assertTrue(exportedUser["passwordHash"].asString().startsWith("$2"))
+        val exportedKey = archive["apiKeys"].first { it["name"].asString() == key["key"]["name"].asString() }
+        assertEquals("editor", exportedKey["domains"][host].asString())
+        assertEquals(64, exportedKey["secretHash"].asString().length)
         assertFalse(archive.toString().contains(key.secret))
 
-        val exportedLink = archive["domains"].first { it["host"].asText() == host }["links"][0]
-        assertEquals("spring", exportedLink["metadata"]["campaign"].asText())
-        assertTrue(exportedLink["passwordHash"].asText().startsWith("$2"))
-        assertEquals(key["key"]["name"].asText(), exportedLink["createdBy"].asText())
-        assertEquals(link["createdDateTime"].asText().take(19), exportedLink["createdDateTime"].asText().take(19))
+        val exportedLink = archive["domains"].first { it["host"].asString() == host }["links"][0]
+        assertEquals("spring", exportedLink["metadata"]["campaign"].asString())
+        assertTrue(exportedLink["passwordHash"].asString().startsWith("$2"))
+        assertEquals(key["key"]["name"].asString(), exportedLink["createdBy"].asString())
+        assertEquals(link["createdDateTime"].asString().take(19), exportedLink["createdDateTime"].asString().take(19))
     }
 
     @Test
@@ -67,12 +67,12 @@ class ArchiveTest : ApiTestSupport() {
         val dry = import(archive, dryRun = true)
         assertTrue(dry["dryRun"].asBoolean())
         assertEquals(1, dry["links"]["created"].asInt())
-        call(ADMIN_TOKEN, get("/api/links/slug/${link["slug"].asText()}").param("domainId", domain.id))
+        call(ADMIN_TOKEN, get("/api/links/slug/${link["slug"].asString()}").param("domainId", domain.id))
 
         val skipped = import(archive)
         assertEquals(1, skipped["links"]["created"].asInt())
         assertEquals(0, skipped["links"]["updated"].asInt())
-        call(ADMIN_TOKEN, get("/api/links/slug/${link["slug"].asText()}").param("domainId", domain.id), 409)
+        call(ADMIN_TOKEN, get("/api/links/slug/${link["slug"].asString()}").param("domainId", domain.id), 409)
 
         val overwritten = import(archive, conflict = "overwrite")
         assertEquals(0, overwritten["links"]["created"].asInt())
@@ -99,7 +99,7 @@ class ArchiveTest : ApiTestSupport() {
         assertEquals(1, report["domains"]["created"].asInt())
         assertEquals(1, report["links"]["created"].asInt())
 
-        val hosts = call(rw, get("/api/domains"))!!.map { it["host"].asText() }.toSet()
+        val hosts = call(rw, get("/api/domains"))!!.values().map { it["host"].asString() }.toSet()
         assertEquals(setOf(STANDARD_HOST, host), hosts)
     }
 }

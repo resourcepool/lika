@@ -33,12 +33,12 @@ class ClaudePluginTest : ApiTestSupport() {
             files.keys
         )
         val manifest = mapper.readTree(files["lika/.claude-plugin/plugin.json"])
-        assertEquals("lika", manifest["name"].asText())
-        assertTrue(manifest["version"].asText().matches(Regex("""\d+\.\d+\.\d+\+\d{14}""")), manifest["version"].asText())
+        assertEquals("lika", manifest["name"].asString())
+        assertTrue(manifest["version"].asString().matches(Regex("""\d+\.\d+\.\d+\+\d{14}""")), manifest["version"].asString())
 
         val server = mapper.readTree(files["lika/.mcp.json"])["mcpServers"]["lika"]
-        assertEquals("https://go.example.test/mcp", server["url"].asText())
-        assertEquals("\${LIKA_API_KEY}", server["headers"]["X-Api-Key"].asText(), "no secret in the plugin")
+        assertEquals("https://go.example.test/mcp", server["url"].asString())
+        assertEquals("\${LIKA_API_KEY}", server["headers"]["X-Api-Key"].asString(), "no secret in the plugin")
 
         // The same skills as the MCP server serves the user
         val skill = files["lika/skills/lika-links/SKILL.md"]!!

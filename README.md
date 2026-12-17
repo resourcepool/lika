@@ -43,7 +43,7 @@ Lika is an open-source permalink service: short links on your own domains, manag
 
 | Component | Directory | What it does |
 |---|---|---|
-| API | [`api/`](api/README.md) | Redirects short links, serves the REST API (`/api/**`, OpenAPI at `/swagger-ui.html`) and the MCP server (`/mcp`). Kotlin, Spring Boot, JDK 21. |
+| API | [`api/`](api/README.md) | Redirects short links, serves the REST API (`/api/**`, OpenAPI at `/swagger-ui.html`) and the MCP server (`/mcp`). Kotlin, Spring Boot, JDK 25. |
 | Web interface | [`web/`](web/README.md) | Manages links, users, API keys, domains and archives. Next.js; the browser never sees a token, the server keeps the session in an encrypted cookie. |
 
 The API answers on every short link domain; the web interface has a domain of its own.
@@ -52,7 +52,7 @@ The API answers on every short link domain; the web interface has a domain of it
 
 ### Try it locally
 
-Needs JDK 21 and Node.js 20.9+ (the image uses Node.js 24).
+Needs JDK 25 and Node.js 20.9+ (the image uses Node.js 24).
 
 ```bash
 # Terminal 1: the API, in-memory database, dev profile (sample domains localhost:8080 and 127.0.0.1:8080)
@@ -181,7 +181,7 @@ npm run test:e2e                     # Playwright, against a running API and web
 npm run build                        # standalone server in .next/standalone
 ```
 
-The API needs JDK 21: Kotlin 1.9 fails on newer JDKs.
+The API needs JDK 25.
 
 ## License
 

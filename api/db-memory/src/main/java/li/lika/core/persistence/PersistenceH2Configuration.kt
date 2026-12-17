@@ -2,7 +2,7 @@ package li.lika.core.persistence
 
 import jakarta.annotation.PostConstruct
 import li.lika.core.persistence.props.H2Properties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
 
@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration
 @EnableConfigurationProperties(H2Properties::class)
 class PersistenceH2Configuration {
 
-    val logger = KotlinLogging.logger {}
+    val logger = LoggerFactory.getLogger(javaClass)
 
     @PostConstruct
     fun init() {

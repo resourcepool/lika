@@ -9,8 +9,8 @@ interface Authenticator : Function<ClientRequest, Mono<ClientRequest>> {
 
     fun getBearerToken(): String?
     fun reauthenticate(): Mono<String>
-    fun <T> wrap(mono: Mono<T>): Mono<T>
-    fun <T> wrap(flux: Flux<T>): Flux<T>
+    fun <T : Any> wrap(mono: Mono<T>): Mono<T>
+    fun <T : Any> wrap(flux: Flux<T>): Flux<T>
 
     override fun apply(req: ClientRequest): Mono<ClientRequest> {
         return Mono.just(req)

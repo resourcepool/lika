@@ -1,9 +1,9 @@
 package li.lika.core.services.auth
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 import jakarta.annotation.PostConstruct
 import li.lika.common.exceptions.IdentityProviderException
 import li.lika.common.exceptions.InvalidCredentialsException
@@ -11,7 +11,7 @@ import li.lika.common.models.AuthProviderType
 import li.lika.common.models.SsoConfig
 import li.lika.common.models.User
 import li.lika.core.props.AuthProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2Error
@@ -34,7 +34,7 @@ import java.time.Instant
 @Component
 @ConditionalOnProperty(name = ["lika.auth.provider"], havingValue = "keycloak")
 class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : ProviderSupport(mapper, "Keycloak", props.claimName), IdentityProvider {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
     private val kc = props.keycloak
 
     /** User attribute holding the rights, named like the claim */
@@ -83,7 +83,7 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
 
     private fun discover(): Endpoints {
         val d = json("GET", "$realmUrl/.well-known/openid-configuration", null)
-        return Endpoints(d["issuer"].asText(), d["authorization_endpoint"].asText(), d["token_endpoint"].asText(), d["end_session_endpoint"].asText(), d["jwks_uri"].asText())
+        return Endpoints(d["issuer"].asString(), d["authorization_endpoint"].asString(), d["token_endpoint"].asString(), d["end_session_endpoint"].asString(), d["jwks_uri"].asString())
     }
 
     private fun decoder(): NimbusJwtDecoder = decoder ?: synchronized(this) {
@@ -128,20 +128,20 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
         form(url, values + mapOf("client_id" to kc.clientId!!, "client_secret" to kc.clientSecret!!))
 
     private fun session(tokens: JsonNode): ProviderSession {
-        val access = tokens["access_token"].asText()
-        return ProviderSession(access, tokens["refresh_token"].asText(), tokens["expires_in"].asLong(), verify(access))
+        val access = tokens["access_token"].asString()
+        return ProviderSession(access, tokens["refresh_token"].asString(), tokens["expires_in"].asLong(), verify(access))
     }
 
     override fun onClientError(status: Int, body: JsonNode?) {
         // invalid_grant: expired or revoked code or refresh token
-        if (body?.path("error")?.asText() == "invalid_grant") throw InvalidCredentialsException("Session expired")
+        if (body?.path("error")?.asString() == "invalid_grant") throw InvalidCredentialsException("Session expired")
     }
 
     // --- Accounts
 
     override fun findAccount(email: String): String? {
         val users = admin("GET", "/users?exact=true&email=${URLEncoder.encode(email, Charsets.UTF_8)}")
-        return users.firstOrNull { it.path("email").asText().equals(email, ignoreCase = true) }?.get("id")?.asText()
+        return users.firstOrNull { it.path("email").asString().equals(email, ignoreCase = true) }?.get("id")?.asString()
     }
 
     override fun createAccount(user: User, password: String?): String {
@@ -175,13 +175,13 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
     override fun clearClaims(externalId: String) = setAttribute(externalId, null)
 
     /** Keycloak access tokens carry no auth_time, but the session id (sid) of the user */
-    override fun sessionIds(externalId: String): List<String> = admin("GET", "/users/$externalId/sessions").mapNotNull { it.get("id")?.asText() }
+    override fun sessionIds(externalId: String): List<String> = admin("GET", "/users/$externalId/sessions").mapNotNull { it.get("id")?.asString() }
 
     private fun setAttribute(externalId: String, value: String?) {
         // Full representation: Keycloak replaces the attributes with the ones sent
         val rep = admin("GET", "/users/$externalId") as ObjectNode
         val attributes = (rep.get("attributes") as? ObjectNode) ?: rep.putObject("attributes")
-        if (value == null) attributes.remove(attribute) else attributes.set<ArrayNode>(attribute, mapper.createArrayNode().add(value))
+        if (value == null) attributes.remove(attribute) else attributes.set(attribute, mapper.createArrayNode().add(value))
         admin("PUT", "/users/$externalId", rep)
     }
 
@@ -195,7 +195,7 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
     private fun serviceToken(): String {
         serviceToken?.takeIf { it.second.isAfter(Instant.now().plusSeconds(30)) }?.let { return it.first }
         val tokens = tokenRequest(mapOf("grant_type" to "client_credentials"))
-        return tokens["access_token"].asText().also { serviceToken = it to Instant.now().plusSeconds(tokens["expires_in"].asLong()) }
+        return tokens["access_token"].asString().also { serviceToken = it to Instant.now().plusSeconds(tokens["expires_in"].asLong()) }
     }
 
     /**
@@ -209,7 +209,7 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
             val token = serviceToken()
             // User profile (Keycloak 24+): undeclared attributes are dropped
             val profile = runCatching { json("GET", "$adminUrl/users/profile", token) }.getOrNull()
-            if (profile != null && profile.path("attributes").none { it.path("name").asText() == attribute }) {
+            if (profile != null && profile.path("attributes").none { it.path("name").asString() == attribute }) {
                 val declaration = mapper.createObjectNode()
                     .put("name", attribute)
                     .put("displayName", "Lika rights")
@@ -224,7 +224,7 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
             }
             val client = json("GET", "$adminUrl/clients?clientId=${URLEncoder.encode(kc.clientId, Charsets.UTF_8)}", token).firstOrNull()
                 ?: throw IdentityProviderException("Keycloak client ${kc.clientId} not found in realm ${kc.realm}")
-            val clientUuid = client["id"].asText()
+            val clientUuid = client["id"].asString()
             val mappers = json("GET", "$adminUrl/clients/$clientUuid/protocol-mappers/models", token)
             val config = mapOf(
                 "user.attribute" to attribute,
@@ -236,7 +236,7 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
                 "introspection.token.claim" to "true",
                 "multivalued" to "false"
             )
-            val existing = mappers.firstOrNull { it.path("name").asText() == MAPPER }
+            val existing = mappers.firstOrNull { it.path("name").asString() == MAPPER }
             if (existing == null) {
                 json("POST", "$adminUrl/clients/$clientUuid/protocol-mappers/models", token, mapOf(
                     "name" to MAPPER,
@@ -245,12 +245,12 @@ class KeycloakIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
                     "config" to config
                 ))
                 logger.info("Created the protocol mapper {} on client {}, claim {}", MAPPER, kc.clientId, claimName)
-            } else if (existing.path("config").path("user.attribute").asText() != attribute || existing.path("config").path("claim.name").asText() != claimName) {
+            } else if (existing.path("config").path("user.attribute").asString() != attribute || existing.path("config").path("claim.name").asString() != claimName) {
                 // LIKA_CLAIM_NAME changed: the mapper follows
                 val updated = (existing as ObjectNode).deepCopy()
                 val updatedConfig = (updated.get("config") as? ObjectNode) ?: updated.putObject("config")
                 config.forEach { (k, v) -> updatedConfig.put(k, v) }
-                json("PUT", "$adminUrl/clients/$clientUuid/protocol-mappers/models/${existing["id"].asText()}", token, updated)
+                json("PUT", "$adminUrl/clients/$clientUuid/protocol-mappers/models/${existing["id"].asString()}", token, updated)
                 logger.info("Updated the protocol mapper {} on client {}: claim {}", MAPPER, kc.clientId, claimName)
             }
             setupDone = true

@@ -2,7 +2,7 @@ package li.lika.core.services.auth
 
 import li.lika.common.models.User
 import li.lika.core.props.MailjetProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
@@ -15,7 +15,7 @@ import java.time.Duration
  */
 @Service
 class MailService(private val props: MailjetProperties) {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
     private val client: RestClient by lazy { RestClient.builder().baseUrl(props.apiUrl).build() }
 
     val enabled: Boolean

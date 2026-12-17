@@ -14,9 +14,9 @@ tasks.getByName<Jar>("jar") {
 
 dependencies {
     implementation(project(":common"))
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("io.github.microutils:kotlin-logging-jvm:${Versions.kotlinLogging}")
+    implementation("org.slf4j:slf4j-api")
     // Version managed by Spring Boot
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-test")

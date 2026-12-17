@@ -1,11 +1,11 @@
 package li.lika.core.services.mcp
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ObjectNode
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import li.lika.common.exceptions.MessageAndErrorCodeException
 import li.lika.common.security.LikaPrincipal
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.info.BuildProperties
 import org.springframework.stereotype.Service
@@ -21,7 +21,7 @@ class McpServer(
     private val mapper: ObjectMapper,
     private val build: ObjectProvider<BuildProperties>
 ) {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     companion object {
         /** Newest first. 2026-07-28 has no initialize: clients call server/discover, or any method directly */
@@ -51,11 +51,11 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
      * @return the response, or null for a notification
      */
     fun handle(caller: LikaPrincipal, message: JsonNode): JsonNode? {
-        if (!message.isObject || message.path("jsonrpc").asText() != "2.0" || !message.path("method").isTextual) {
+        if (!message.isObject || message.path("jsonrpc").asString() != "2.0" || !message.path("method").isString) {
             return error(message.path("id").takeIf { !it.isMissingNode }, INVALID_REQUEST, "Invalid JSON-RPC request")
         }
         val id = message.get("id")
-        val method = message.get("method").asText()
+        val method = message.get("method").asString()
         if (id == null) {
             // Notifications (initialized, cancelled...): nothing to do for a stateless server
             return null
@@ -98,7 +98,7 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
     private fun serverInfo() = mapOf("name" to "lika", "title" to "Lika short links", "version" to (build.ifAvailable?.version ?: "dev"))
 
     private fun initialize(params: JsonNode): Map<String, Any> {
-        val requested = params.path("protocolVersion").asText()
+        val requested = params.path("protocolVersion").asString()
         return mapOf(
             "protocolVersion" to (requested.takeIf { it in PROTOCOL_VERSIONS } ?: DEFAULT_INITIALIZE_VERSION),
             "capabilities" to capabilities,
@@ -120,13 +120,13 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
     private fun cached(result: Map<String, Any>) = result + mapOf("resultType" to "complete", "ttlMs" to SKILLS_TTL_MS, "cacheScope" to "private")
 
     private fun getSkill(caller: LikaPrincipal, params: JsonNode): Map<String, Any> {
-        val uri = params.path("uri").asText()
+        val uri = params.path("uri").asString()
         val skill = skills.forCaller(caller).firstOrNull { it.uri == uri } ?: throw JsonRpcException(INVALID_PARAMS, "Unknown skill: $uri")
         return cached(mapOf("skill" to skill.entry()))
     }
 
     private fun readResource(caller: LikaPrincipal, params: JsonNode): Map<String, Any> {
-        val uri = params.path("uri").asText()
+        val uri = params.path("uri").asString()
         val skill = skills.forCaller(caller).firstOrNull { it.uri == uri }
             // Skills over MCP answers unknown skill files with Invalid params, plain resources with Resource not found
             ?: throw JsonRpcException(if (uri.startsWith("skill://")) INVALID_PARAMS else -32002, "Resource not found: $uri")
@@ -137,7 +137,7 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
      * Errors of the tool itself (rights, validation, conflicts) are results flagged isError, so the model can read and adapt.
      */
     private fun callTool(caller: LikaPrincipal, params: JsonNode): Map<String, Any> {
-        val name = params.path("name").asText()
+        val name = params.path("name").asString()
         val tool = tools.visibleTo(caller).firstOrNull { it.name == name } ?: throw JsonRpcException(INVALID_PARAMS, "Unknown tool: $name")
         val arguments = params.path("arguments").takeIf { it.isObject } ?: mapper.createObjectNode()
         return try {
@@ -146,7 +146,7 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
                 mapOf("content" to listOf(text(value)), "isError" to false)
             } else {
                 val json = mapper.valueToTree<JsonNode>(value ?: emptyMap<String, Any>())
-                val structured = if (json.isObject) json else mapper.createObjectNode().set<ObjectNode>("items", json)
+                val structured = if (json.isObject) json else mapper.createObjectNode().set("items", json)
                 mapOf("content" to listOf(text(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(json))), "structuredContent" to structured, "isError" to false)
             }
         } catch (e: MessageAndErrorCodeException) {
@@ -163,12 +163,12 @@ Start with list_domains to get domain ids. Confirm with the user before deleting
     private fun toolError(message: String) = mapOf("content" to listOf(text(message)), "isError" to true)
 
     private fun result(id: JsonNode, value: Any): JsonNode =
-        mapper.createObjectNode().put("jsonrpc", "2.0").set<ObjectNode>("id", id).set("result", mapper.valueToTree(value))
+        mapper.createObjectNode().put("jsonrpc", "2.0").set("id", id).set("result", mapper.valueToTree(value))
 
     fun error(id: JsonNode?, code: Int, message: String): JsonNode {
         val node = mapper.createObjectNode().put("jsonrpc", "2.0")
-        node.set<ObjectNode>("id", id ?: mapper.nullNode())
-        node.set<ObjectNode>("error", mapper.createObjectNode().put("code", code).put("message", message))
+        node.set("id", id ?: mapper.nullNode())
+        node.set("error", mapper.createObjectNode().put("code", code).put("message", message))
         return node
     }
 

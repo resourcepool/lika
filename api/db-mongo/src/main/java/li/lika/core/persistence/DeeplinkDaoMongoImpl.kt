@@ -6,7 +6,7 @@ import li.lika.common.models.dtos.PageResponse
 import li.lika.common.persistence.DeeplinkDao
 import li.lika.core.persistence.models.DeeplinkDb
 import li.lika.core.persistence.utils.toSpringSort
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Sort
 import org.bson.Document
 import org.springframework.data.mongodb.core.MongoTemplate
@@ -19,7 +19,7 @@ import java.time.LocalDate
 
 @Repository
 open class DeeplinkDaoMongoImpl(private val template: MongoTemplate) : DeeplinkDao {
-    private val logger = KotlinLogging.logger { }
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     companion object {
         const val ID_PATH = "_id"

@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
@@ -73,17 +73,17 @@ class FirebaseProviderTest : ApiTestSupport() {
     @Test
     fun `the web app signs in with email and password`() {
         val config = anonymous(get("/api/auth/config"))!!
-        assertEquals("firebase", config["provider"].asText())
+        assertEquals("firebase", config["provider"].asString())
         assertTrue(config["passwordSignIn"].asBoolean())
         assertTrue(config["sso"].isNull, "Google sign-in needs its OAuth client")
-        assertEquals("email", config["passwordReset"].asText(), "Firebase emails reset links itself")
+        assertEquals("email", config["passwordReset"].asString(), "Firebase emails reset links itself")
     }
 
     @Test
     fun `the setup creates the admin in Firebase, whose tokens carry the custom claim`() {
         val session = firebaseAdminSession()
         assertTrue(claimsOf(session.access)["lika"]["admin"].asBoolean())
-        assertEquals(firebaseUser("root@lika.test")!!["localId"].asText(), session["user"]["externalId"].asText())
+        assertEquals(firebaseUser("root@lika.test")!!["localId"].asString(), session["user"]["externalId"].asString())
         call(session.access, get("/api/admin/domains"))
     }
 
@@ -91,17 +91,17 @@ class FirebaseProviderTest : ApiTestSupport() {
     fun `an invited user gets a Firebase account and a session`() {
         val domain = createDomain()
         val session = inviteAndAccept(mapOf(domain.id to "editor"))
-        assertEquals("editor", claimsOf(session.access)["lika"]["domains"][domain.id].asText())
+        assertEquals("editor", claimsOf(session.access)["lika"]["domains"][domain.id].asString())
         createLink(session.access, domain.id)
-        assertEquals(session.userId, login(session.email)["user"]["id"].asText())
-        assertEquals("invalid-credentials", login(session.email, "wrong password", 401)["errorCode"].asText())
+        assertEquals(session.userId, login(session.email)["user"]["id"].asString())
+        assertEquals("invalid-credentials", login(session.email, "wrong password", 401)["errorCode"].asString())
     }
 
     @Test
     fun `an existing Firebase account is linked when its owner signs in`() {
         val email = "${unique("existing")}@lika.test"
         val created = emulator("accounts:signUp", mapOf("email" to email, "password" to PASSWORD, "returnSecureToken" to true), admin = false)
-        emulator("accounts:update", mapOf("localId" to created["localId"].asText(), "emailVerified" to true))
+        emulator("accounts:update", mapOf("localId" to created["localId"].asString(), "emailVerified" to true))
         val domain = createDomain()
         val invitation = call(firebaseAdminSession().access, post("/api/users/invitations").json(mapOf("email" to email, "domains" to mapOf(domain.id to "viewer"))))!!
         assertTrue(anonymous(get("/api/auth/invitations/${invitation.linkToken}"))!!["accountExists"].asBoolean())
@@ -109,17 +109,17 @@ class FirebaseProviderTest : ApiTestSupport() {
         anonymous(post("/api/auth/invitations/${invitation.linkToken}/accept").json(mapOf("password" to "")), 204)
 
         val session = login(email)
-        assertEquals(created["localId"].asText(), session["user"]["externalId"].asText())
-        assertEquals("viewer", claimsOf(session.access)["lika"]["domains"][domain.id].asText())
+        assertEquals(created["localId"].asString(), session["user"]["externalId"].asString())
+        assertEquals("viewer", claimsOf(session.access)["lika"]["domains"][domain.id].asString())
     }
 
     @Test
     fun `nobody gets in without an invitation`() {
         val email = "${unique("stranger")}@lika.test"
         val created = emulator("accounts:signUp", mapOf("email" to email, "password" to PASSWORD, "returnSecureToken" to true), admin = false)
-        emulator("accounts:update", mapOf("localId" to created["localId"].asText(), "emailVerified" to true))
-        assertEquals("not-invited", login(email, PASSWORD, 403)["errorCode"].asText())
-        assertEquals("not-invited", call(created["idToken"].asText(), get("/api/domains"), 403)!!["errorCode"].asText())
+        emulator("accounts:update", mapOf("localId" to created["localId"].asString(), "emailVerified" to true))
+        assertEquals("not-invited", login(email, PASSWORD, 403)["errorCode"].asString())
+        assertEquals("not-invited", call(created["idToken"].asString(), get("/api/domains"), 403)!!["errorCode"].asString())
     }
 
     @Test
@@ -130,9 +130,9 @@ class FirebaseProviderTest : ApiTestSupport() {
         val admin = firebaseAdminSession().access
 
         call(admin, put("/api/users/${user.userId}/access").json(mapOf("domains" to mapOf(d2.id to "editor"))))
-        assertEquals("token-stale", call(user.access, get("/api/domains"), 401)!!["errorCode"].asText())
+        assertEquals("token-stale", call(user.access, get("/api/domains"), 401)!!["errorCode"].asString())
         val renewed = anonymous(post("/api/auth/refresh").json(mapOf("refreshToken" to user.refresh)))!!
-        assertEquals("editor", claimsOf(renewed.access)["lika"]["domains"][d2.id].asText())
+        assertEquals("editor", claimsOf(renewed.access)["lika"]["domains"][d2.id].asString())
 
         // Signed in before the revocation: refused, even renewed
         Thread.sleep(1100)
@@ -142,7 +142,7 @@ class FirebaseProviderTest : ApiTestSupport() {
         call(login(user.email).access, get("/api/domains"))
 
         call(admin, post("/api/users/${user.userId}/disable"))
-        assertEquals("user-disabled", login(user.email, PASSWORD, 403)["errorCode"].asText())
+        assertEquals("user-disabled", login(user.email, PASSWORD, 403)["errorCode"].asString())
         assertFalse(firebaseUser(user.email)!!.path("disabled").asBoolean(), "the Firebase account itself stays enabled")
 
         call(admin, delete("/api/users/${user.userId}"), 204)
@@ -168,6 +168,6 @@ class FirebaseProviderTest : ApiTestSupport() {
         val user = inviteAndAccept(mapOf(createDomain().id to "viewer"))
         val many = (1..25).associate { createDomain().id to "editor" }
         val refused = call(firebaseAdminSession().access, put("/api/users/${user.userId}/access").json(mapOf("domains" to many)), 400)!!
-        assertTrue(refused["message"].asText().contains("1000"))
+        assertTrue(refused["message"].asString().contains("1000"))
     }
 }

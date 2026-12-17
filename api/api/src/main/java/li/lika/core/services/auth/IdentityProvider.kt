@@ -11,7 +11,7 @@ import li.lika.common.models.LikaClaims
 import li.lika.common.models.SsoConfig
 import li.lika.common.models.User
 import li.lika.core.props.AuthProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -111,7 +111,7 @@ interface IdentityProvider {
 @Component
 @ConditionalOnProperty(name = ["lika.auth.provider"], havingValue = "local", matchIfMissing = true)
 class LocalIdentityProvider(private val props: AuthProperties) : IdentityProvider {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     override val type = AuthProviderType.LOCAL
     override val passwordSignIn = true

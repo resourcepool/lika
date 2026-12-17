@@ -1,7 +1,7 @@
 package li.lika.webapp.controllers
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import li.lika.common.security.LikaPrincipal
 import li.lika.core.props.McpProperties
 import li.lika.core.services.mcp.McpServer

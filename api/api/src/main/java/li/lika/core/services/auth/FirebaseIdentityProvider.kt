@@ -2,8 +2,8 @@ package li.lika.core.services.auth
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import com.nimbusds.jwt.JWTParser
 import li.lika.common.exceptions.IdentityProviderException
 import li.lika.common.exceptions.InvalidCredentialsException
@@ -13,7 +13,7 @@ import li.lika.common.models.AuthProviderType
 import li.lika.common.models.SsoConfig
 import li.lika.common.models.User
 import li.lika.core.props.AuthProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtException
@@ -33,7 +33,7 @@ import java.util.Date
 @Component
 @ConditionalOnProperty(name = ["lika.auth.provider"], havingValue = "firebase")
 class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : ProviderSupport(mapper, "Firebase", props.claimName), IdentityProvider {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
     private val fb = props.firebase
 
     override val type = AuthProviderType.FIREBASE
@@ -81,7 +81,7 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
             throw InvalidCredentialsException("Invalid or expired token")
         }
         val jwt = Jwt.withTokenValue(token).header("alg", "none").claims { it.putAll(claims.claims) }
-            .issuedAt(claims.issueTime?.toInstant()).expiresAt(claims.expirationTime.toInstant()).build()
+            .apply { claims.issueTime?.let { issuedAt(it.toInstant()) } }.expiresAt(claims.expirationTime.toInstant()).build()
         return verified(jwt)
     }
 
@@ -93,12 +93,12 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
 
     override fun login(email: String, password: String): ProviderSession {
         val r = json("POST", "$identityToolkit/accounts:signInWithPassword?key=$apiKey", null, mapOf("email" to email, "password" to password, "returnSecureToken" to true))
-        return session(r["idToken"].asText(), r["refreshToken"].asText(), r["expiresIn"].asLong())
+        return session(r["idToken"].asString(), r["refreshToken"].asString(), r["expiresIn"].asLong())
     }
 
     override fun refresh(refreshToken: String): ProviderSession {
         val r = form("$secureToken/token?key=$apiKey", mapOf("grant_type" to "refresh_token", "refresh_token" to refreshToken))
-        return session(r["id_token"].asText(), r["refresh_token"].asText(), r["expires_in"].asLong())
+        return session(r["id_token"].asString(), r["refresh_token"].asString(), r["expires_in"].asLong())
     }
 
     /** Google sign-in: the code gives a Google ID token, which Firebase turns into a session */
@@ -109,16 +109,16 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
         ))
         val r = json("POST", "$identityToolkit/accounts:signInWithIdp?key=$apiKey", null, mapOf(
             "requestUri" to redirectUri,
-            "postBody" to "id_token=${google["id_token"].asText()}&providerId=google.com",
+            "postBody" to "id_token=${google["id_token"].asString()}&providerId=google.com",
             "returnSecureToken" to true
         ))
-        return session(r["idToken"].asText(), r["refreshToken"].asText(), r["expiresIn"].asLong())
+        return session(r["idToken"].asString(), r["refreshToken"].asString(), r["expiresIn"].asLong())
     }
 
     private fun session(idToken: String, refreshToken: String, expiresIn: Long) = ProviderSession(idToken, refreshToken, expiresIn, verify(idToken))
 
     override fun onClientError(status: Int, body: JsonNode?) {
-        val message = body?.path("error")?.let { if (it.isTextual) it.asText() else it.path("message").asText() } ?: return
+        val message = body?.path("error")?.let { if (it.isString) it.asString() else it.path("message").asString() } ?: return
         when {
             message.startsWith("INVALID_LOGIN_CREDENTIALS") || message.startsWith("INVALID_PASSWORD") || message.startsWith("EMAIL_NOT_FOUND") ->
                 throw InvalidCredentialsException("Wrong email or password")
@@ -135,14 +135,14 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
 
     override fun findAccount(email: String): String? {
         val r = admin("accounts:lookup", mapOf("email" to listOf(email)))
-        return r.path("users").firstOrNull()?.get("localId")?.asText()
+        return r.path("users").firstOrNull()?.get("localId")?.asString()
     }
 
     override fun createAccount(user: User, password: String?): String {
         findAccount(user.email)?.let { return it }
         val body = mutableMapOf<String, Any>("email" to user.email, "displayName" to user.name, "emailVerified" to true)
         password?.let { body["password"] = it }
-        val id = admin("accounts", body)["localId"].asText()
+        val id = admin("accounts", body)["localId"].asString()
         pushClaims(user.copy(externalId = id))
         return id
     }
@@ -154,7 +154,7 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
     override fun pushClaims(user: User) {
         val id = user.externalId ?: return
         val claims = customClaims(id)
-        claims.set<JsonNode>(claimName, mapper.valueToTree(IdentityProvider.toClaimMap(user.claims())))
+        claims.set(claimName, mapper.valueToTree(IdentityProvider.toClaimMap(user.claims())))
         val json = mapper.writeValueAsString(claims)
         if (json.length > CUSTOM_CLAIMS_LIMIT) {
             throw IllegalArgumentException("Too many domains for Firebase: custom claims are limited to $CUSTOM_CLAIMS_LIMIT characters, those of other applications included. Make the user admin, or give fewer domains.")
@@ -170,10 +170,10 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
     }
 
     /** Custom claims of the account: Firebase replaces them all on update, so the ones of other applications are read first */
-    private fun customClaims(externalId: String): com.fasterxml.jackson.databind.node.ObjectNode {
+    private fun customClaims(externalId: String): tools.jackson.databind.node.ObjectNode {
         val user = admin("accounts:lookup", mapOf("localId" to listOf(externalId))).path("users").firstOrNull()
-        val raw = user?.path("customAttributes")?.asText()?.takeIf { it.isNotBlank() } ?: return mapper.createObjectNode()
-        return runCatching { mapper.readTree(raw) as? com.fasterxml.jackson.databind.node.ObjectNode }.getOrNull() ?: mapper.createObjectNode()
+        val raw = user?.path("customAttributes")?.asString()?.takeIf { it.isNotBlank() } ?: return mapper.createObjectNode()
+        return runCatching { mapper.readTree(raw) as? tools.jackson.databind.node.ObjectNode }.getOrNull() ?: mapper.createObjectNode()
     }
 
     /** Firebase sends its own reset email, when Lika cannot send one */
@@ -201,7 +201,7 @@ class FirebaseIdentityProvider(props: AuthProperties, mapper: ObjectMapper) : Pr
             .withExpiresAt(Date.from(now.plusSeconds(3600)))
             .sign(Algorithm.RSA256(null, sa.key))
         val r = form(sa.tokenUri, mapOf("grant_type" to "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion" to assertion))
-        return r["access_token"].asText().also { token = it to now.plusSeconds(r["expires_in"].asLong()) }
+        return r["access_token"].asString().also { token = it to now.plusSeconds(r["expires_in"].asLong()) }
     }
 
     companion object {

@@ -12,14 +12,14 @@ tasks.getByName<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar
 
 dependencies {
     implementation(project(":common"))
-    implementation("com.fasterxml.jackson.core:jackson-databind:${Versions.jackson}")
-    implementation("com.fasterxml.jackson.core:jackson-annotations:${Versions.jackson}")
-    implementation("io.github.microutils:kotlin-logging-jvm:${Versions.kotlinLogging}")
+    implementation("tools.jackson.core:jackson-databind")
+    implementation("com.fasterxml.jackson.core:jackson-annotations")
+    implementation("org.slf4j:slf4j-api")
     implementation("com.auth0:java-jwt:${Versions.javaJwt}")
     implementation("com.github.ben-manes.caffeine:caffeine:${Versions.caffeine}")
     implementation("org.springframework.boot:spring-boot-starter-security")
     api("jakarta.servlet:jakarta.servlet-api")
-    implementation("io.projectreactor:reactor-core:${Versions.reactor}")
+    implementation("io.projectreactor:reactor-core")
     implementation("io.projectreactor.addons:reactor-adapter:${Versions.reactorAddons}")
     implementation("io.projectreactor.kotlin:reactor-kotlin-extensions:${Versions.reactorKotlinExt}")
 

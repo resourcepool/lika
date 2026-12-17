@@ -2,7 +2,7 @@ package li.lika.core.persistence
 
 import jakarta.annotation.PostConstruct
 import jakarta.persistence.EntityManagerFactory
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import javax.sql.DataSource
 
@@ -13,7 +13,7 @@ import javax.sql.DataSource
 @Component
 class LegacySchema(private val dataSource: DataSource, @Suppress("unused") private val entityManagerFactory: EntityManagerFactory) {
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     @PostConstruct
     fun drop() {
@@ -30,7 +30,7 @@ class LegacySchema(private val dataSource: DataSource, @Suppress("unused") priva
                 if (!connection.autoCommit) connection.commit()
             }
         } catch (e: Exception) {
-            logger.debug { "Skipped '$sql': ${e.message}" }
+            logger.debug("Skipped '{}': {}", sql, e.message)
         }
     }
 }

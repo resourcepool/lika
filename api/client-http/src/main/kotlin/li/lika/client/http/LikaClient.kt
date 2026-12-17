@@ -1,6 +1,6 @@
 package li.lika.client.http
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import li.lika.client.http.domain.DomainClient
 import li.lika.client.http.domain.DomainClientImpl
 import li.lika.client.http.domain.DomainClientMock

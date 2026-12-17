@@ -2,13 +2,13 @@ package li.lika.client.http.domain
 
 import li.lika.common.models.Domain
 import li.lika.common.models.DomainCreator
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 
 class DomainClientMock: DomainClient {
 
-    val logger = KotlinLogging.logger {  }
+    val logger = LoggerFactory.getLogger(javaClass)
 
     override fun getAll(admin: Boolean): Flux<Domain> {
         logger.info("[mock-lika-domain-account] no-Op getAll()")

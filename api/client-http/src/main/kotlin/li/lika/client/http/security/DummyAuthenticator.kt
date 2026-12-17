@@ -13,11 +13,11 @@ class DummyAuthenticator(): Authenticator {
         return Mono.error(UnsupportedOperationException())
     }
 
-    override fun <T> wrap(mono: Mono<T>): Mono<T> {
+    override fun <T : Any> wrap(mono: Mono<T>): Mono<T> {
         return mono
     }
 
-    override fun <T> wrap(flux: Flux<T>): Flux<T> {
+    override fun <T : Any> wrap(flux: Flux<T>): Flux<T> {
         return flux
     }
 

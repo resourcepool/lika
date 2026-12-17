@@ -26,7 +26,7 @@ class PublicLinksTest : ApiTestSupport() {
     @Test
     fun `passwords are hashed, never returned, and checked by the server`() {
         val link = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("password" to mapOf("password" to "s3cret")))!!
-        val slug = link["slug"].asText()
+        val slug = link["slug"].asString()
         assertTrue(link["options"]["password"]["enabled"].asBoolean())
         assertFalse(link.toString().contains("s3cret"))
         assertNull(link["options"]["password"]["passwordHash"])
@@ -42,7 +42,7 @@ class PublicLinksTest : ApiTestSupport() {
     fun `editing without password options keeps the password, remove drops it`() {
         val domainId = standardDomainId()
         val link = createLink(ADMIN_TOKEN, domainId, mapOf("password" to mapOf("password" to "s3cret")))!!
-        val slug = link["slug"].asText()
+        val slug = link["slug"].asString()
         val base = mapOf("id" to link.id, "targetUrl" to "https://example.com/$slug", "domainId" to domainId, "slug" to slug)
 
         val kept = call(ADMIN_TOKEN, put("/api/links").json(base))!!
@@ -57,30 +57,30 @@ class PublicLinksTest : ApiTestSupport() {
     fun `links redirect to the fallback URL before activation`() {
         val activation = mapOf("activationInstant" to ZonedDateTime.now().plusDays(1).toString(), "targetUrlBeforeActivation" to "https://soon.test")
         val link = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("activation" to activation))!!
-        visit(link["slug"].asText()).andExpect(redirectedUrl("https://soon.test"))
+        visit(link["slug"].asString()).andExpect(redirectedUrl("https://soon.test"))
     }
 
     @Test
     fun `links not active yet without fallback are not found`() {
         val activation = mapOf("activationInstant" to ZonedDateTime.now().plusDays(1).toString())
         val link = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("activation" to activation))!!
-        visit(link["slug"].asText()).andExpect(status().isOk).andExpect(forwardedUrl("/static/error.html"))
+        visit(link["slug"].asString()).andExpect(status().isOk).andExpect(forwardedUrl("/static/error.html"))
     }
 
     @Test
     fun `active links redirect to their target`() {
         val activation = mapOf("activationInstant" to ZonedDateTime.now().minusDays(1).toString(), "targetUrlBeforeActivation" to "https://soon.test")
-        val slug = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("activation" to activation))!!["slug"].asText()
+        val slug = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("activation" to activation))!!["slug"].asString()
         visit(slug).andExpect(redirectedUrl("https://example.com/$slug"))
     }
 
     @Test
     fun `expired links are not found as soon as they expire`() {
         val expired = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("expiry" to mapOf("expiryDate" to LocalDate.now().minusDays(1).toString())))!!
-        visit(expired["slug"].asText()).andExpect(forwardedUrl("/static/error.html"))
+        visit(expired["slug"].asString()).andExpect(forwardedUrl("/static/error.html"))
 
         val lastDay = createLink(ADMIN_TOKEN, standardDomainId(), mapOf("expiry" to mapOf("expiryDate" to LocalDate.now().toString())))!!
-        visit(lastDay["slug"].asText()).andExpect(status().isFound)
+        visit(lastDay["slug"].asString()).andExpect(status().isFound)
     }
 
     // Runs at startup and every night, outside any transaction
@@ -91,7 +91,7 @@ class PublicLinksTest : ApiTestSupport() {
 
         deeplinkService.cleanExpiredDaily()
 
-        assertNull(deeplinkDao.findOne(old["id"].asText()))
-        assertNotNull(deeplinkDao.findOne(lastDay["id"].asText()))
+        assertNull(deeplinkDao.findOne(old["id"].asString()))
+        assertNotNull(deeplinkDao.findOne(lastDay["id"].asString()))
     }
 }

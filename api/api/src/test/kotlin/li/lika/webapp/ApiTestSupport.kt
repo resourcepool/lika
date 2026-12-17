@@ -1,9 +1,9 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.http.MediaType
@@ -58,7 +58,7 @@ abstract class ApiTestSupport {
     fun anonymous(request: MockHttpServletRequestBuilder, expectedStatus: Int = 200) = call(null, request, expectedStatus)
 
     fun standardDomainId(): String {
-        return call(ADMIN_TOKEN, get("/api/admin/domains"))!!.first { it["host"].asText() == STANDARD_HOST }["id"].asText()
+        return call(ADMIN_TOKEN, get("/api/admin/domains"))!!.first { it["host"].asString() == STANDARD_HOST }["id"].asString()
     }
 
     fun createDomain(): JsonNode {
@@ -98,12 +98,12 @@ abstract class ApiTestSupport {
         return anonymous(post("/api/auth/invitations/${invitation.linkToken}/accept").json(mapOf("password" to PASSWORD)))!!
     }
 
-    val JsonNode.id: String get() = this["id"].asText()
-    val JsonNode.secret: String get() = this["secret"].asText()
-    val JsonNode.keyId: String get() = this["key"]["id"].asText()
-    val JsonNode.access: String get() = this["accessToken"].asText()
-    val JsonNode.refresh: String get() = this["refreshToken"].asText()
-    val JsonNode.userId: String get() = this["user"]["id"].asText()
-    val JsonNode.email: String get() = this["user"]["email"].asText()
-    val JsonNode.linkToken: String get() = this["link"].asText().substringAfterLast("/")
+    val JsonNode.id: String get() = this["id"].asString()
+    val JsonNode.secret: String get() = this["secret"].asString()
+    val JsonNode.keyId: String get() = this["key"]["id"].asString()
+    val JsonNode.access: String get() = this["accessToken"].asString()
+    val JsonNode.refresh: String get() = this["refreshToken"].asString()
+    val JsonNode.userId: String get() = this["user"]["id"].asString()
+    val JsonNode.email: String get() = this["user"]["email"].asString()
+    val JsonNode.linkToken: String get() = this["link"].asString().substringAfterLast("/")
 }

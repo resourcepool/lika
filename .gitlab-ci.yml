@@ -37,7 +37,7 @@ cache:
 
 test-api:
   stage: test
-  image: eclipse-temurin:21.0.13_9-jdk-resolute
+  image: eclipse-temurin:25.0.5.1_2-jdk-resolute
   extends: .test-rules
   script:
     - cd api
@@ -55,7 +55,7 @@ test-api:
 # Unit tests, then end-to-end tests of the web app against the real API
 test-web:
   stage: test
-  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  image: mcr.microsoft.com/playwright:v1.66.0-noble
   extends: .test-rules
   needs: [test-api]
   variables:
@@ -71,7 +71,7 @@ test-web:
     paths:
       - web/node_modules/
   script:
-    - apt-get update -qq && apt-get install -y -qq openjdk-21-jre-headless curl > /dev/null
+    - apt-get update -qq && apt-get install -y -qq openjdk-25-jre-headless curl > /dev/null
     - java -jar api/api/build/libs/api.jar > api.log 2>&1 &
     - cd web
     - npm ci

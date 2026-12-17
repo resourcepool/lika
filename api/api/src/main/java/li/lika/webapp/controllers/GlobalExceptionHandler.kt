@@ -1,7 +1,7 @@
 package li.lika.webapp.controllers
 
 import li.lika.common.exceptions.*
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -22,13 +22,13 @@ import org.springframework.web.servlet.ModelAndView
 @ControllerAdvice
 class GlobalExceptionHandler(private val requestHost: RequestHost) {
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     /**
      * Why a link or host was not found, with the headers the domain came from. Debug level, under a logger name
      * an environment variable can enable alone: LOGGING_LEVEL_LI_LIKA_NOTFOUND=DEBUG
      */
-    private val notFoundLogger = KotlinLogging.logger(NOT_FOUND_LOGGER)
+    private val notFoundLogger = LoggerFactory.getLogger(NOT_FOUND_LOGGER)
 
     companion object {
         const val NOT_FOUND_LOGGER = "li.lika.notfound"
@@ -87,7 +87,7 @@ class GlobalExceptionHandler(private val requestHost: RequestHost) {
 
     @ExceptionHandler(InvalidHostException::class)
     fun handleInvalidHostException(ex: InvalidHostException, request: HttpServletRequest): Any {
-        notFoundLogger.debug { "Invalid host: ${ex.message} [${requestHost.describe(request)}]" }
+        notFoundLogger.debug("Invalid host: ${ex.message} [${requestHost.describe(request)}]")
         if (request.getHeader("Accept")?.contains("application/json") == true) {
             return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
@@ -98,7 +98,7 @@ class GlobalExceptionHandler(private val requestHost: RequestHost) {
 
     @ExceptionHandler(PermalinkNotFoundException::class)
     fun handlePermalinkNotFoundException(ex: PermalinkNotFoundException, request: HttpServletRequest): Any {
-        notFoundLogger.debug { "Link not found: ${ex.detail ?: ex.message} [${requestHost.describe(request)}]" }
+        notFoundLogger.debug("Link not found: ${ex.detail ?: ex.message} [${requestHost.describe(request)}]")
         if (request.getHeader("Accept")?.contains("application/json") == true) {
             return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)

@@ -1,6 +1,6 @@
 package li.lika.core.persistence.models
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Index

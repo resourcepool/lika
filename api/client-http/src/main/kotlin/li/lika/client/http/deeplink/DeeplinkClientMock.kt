@@ -2,13 +2,13 @@ package li.lika.client.http.deeplink
 
 import li.lika.common.models.Deeplink
 import li.lika.common.models.DeeplinkCreator
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 
 class DeeplinkClientMock: DeeplinkClient {
 
-    val logger = KotlinLogging.logger {  }
+    val logger = LoggerFactory.getLogger(javaClass)
 
     override fun getSlugSuggestions(domainId: String, slug: String): Flux<String> {
         logger.info("[mock-lika-deeplink-account] no-Op getSlugSuggestions()")

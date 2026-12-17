@@ -20,9 +20,9 @@ class AdminEndpointsTest : ApiTestSupport() {
         val domain = createDomain()
         val link = createLink(ADMIN_TOKEN, domain.id)!!
         val updated = call(ADMIN_TOKEN, patch("/api/admin/domains/${domain.id}").json(mapOf("apiBaseUrl" to "https://short.test")))!!
-        assertEquals(domain["host"].asText(), updated["host"].asText())
-        assertEquals("https://short.test", updated["apiBaseUrl"].asText())
-        assertEquals("https://short.test/${link["slug"].asText()}", call(ADMIN_TOKEN, get("/api/links/${link.id}"))!!["shortenedUrl"].asText())
+        assertEquals(domain["host"].asString(), updated["host"].asString())
+        assertEquals("https://short.test", updated["apiBaseUrl"].asString())
+        assertEquals("https://short.test/${link["slug"].asString()}", call(ADMIN_TOKEN, get("/api/links/${link.id}"))!!["shortenedUrl"].asString())
     }
 
     @Test
@@ -30,7 +30,7 @@ class AdminEndpointsTest : ApiTestSupport() {
         val domain = createDomain()
         val link = createLink(ADMIN_TOKEN, domain.id)!!
         val conflict = call(ADMIN_TOKEN, delete("/api/admin/domains/${domain.id}"), 409)!!
-        assertEquals("domain-not-empty", conflict["errorCode"].asText())
+        assertEquals("domain-not-empty", conflict["errorCode"].asString())
 
         call(ADMIN_TOKEN, delete("/api/admin/domains/${domain.id}").param("force", "true"))
         call(ADMIN_TOKEN, get("/api/links/${link.id}"), 404)

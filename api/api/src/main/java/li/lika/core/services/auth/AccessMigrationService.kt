@@ -7,7 +7,7 @@ import li.lika.common.persistence.AccountDao
 import li.lika.common.persistence.ApiKeyDao
 import li.lika.common.persistence.DomainDao
 import li.lika.security.props.SecurityProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -26,7 +26,7 @@ class AccessMigrationService(
     private val keyDao: ApiKeyDao,
     private val securityProperties: SecurityProperties
 ) {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     @Transactional
     fun migrate() {

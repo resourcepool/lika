@@ -3,7 +3,7 @@ package li.lika.core.persistence
 import li.lika.common.models.Domain
 import li.lika.common.persistence.DomainDao
 import li.lika.core.persistence.models.DomainDb
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
 import org.springframework.data.mongodb.core.query.Query
@@ -14,7 +14,7 @@ import java.util.*
 
 @Repository
 class DomainDaoMongoImpl(private val template: MongoTemplate) : DomainDao {
-    private val logger = KotlinLogging.logger { }
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     companion object {
         const val ID_PATH = "_id"

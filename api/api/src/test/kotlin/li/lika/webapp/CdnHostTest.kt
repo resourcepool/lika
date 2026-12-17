@@ -19,8 +19,8 @@ class CdnHostTest : ApiTestSupport() {
 
     private fun cdnDomainWithLink(): Pair<String, String> {
         val domain = createDomain()
-        val slug = createLink(ADMIN_TOKEN, domain.id)!!["slug"].asText()
-        return domain["host"].asText() to slug
+        val slug = createLink(ADMIN_TOKEN, domain.id)!!["slug"].asString()
+        return domain["host"].asString() to slug
     }
 
     @Test
@@ -49,8 +49,8 @@ class CdnHostTest : ApiTestSupport() {
     @Test
     fun `password-protected links unlock on the CDN domain`() {
         val domain = createDomain()
-        val slug = createLink(ADMIN_TOKEN, domain.id, mapOf("password" to mapOf("password" to "s3cret")))!!["slug"].asText()
-        mvc.perform(post("/$slug").header("Host", origin).header(CDN_HOST_HEADER, domain["host"].asText()).param("password", "s3cret"))
+        val slug = createLink(ADMIN_TOKEN, domain.id, mapOf("password" to mapOf("password" to "s3cret")))!!["slug"].asString()
+        mvc.perform(post("/$slug").header("Host", origin).header(CDN_HOST_HEADER, domain["host"].asString()).param("password", "s3cret"))
             .andExpect(redirectedUrl("https://example.com/$slug"))
     }
 

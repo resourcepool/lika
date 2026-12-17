@@ -5,7 +5,7 @@ import li.lika.common.persistence.DomainDao
 import li.lika.core.persistence.models.DomainDb
 import li.lika.core.persistence.models.toDb
 import li.lika.core.persistence.repository.DomainRepository
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Repository
 import java.io.IOException
 import java.util.*
@@ -13,7 +13,7 @@ import kotlin.jvm.optionals.getOrNull
 
 @Repository
 class DomainDaoSQLiteImpl(private val repository: DomainRepository) : DomainDao {
-    private val logger = KotlinLogging.logger { }
+    private val logger = LoggerFactory.getLogger(javaClass)
     override fun findOne(id: String): Domain? {
         return repository.findById(id).getOrNull()?.toDomain()
     }

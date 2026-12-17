@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
@@ -18,7 +18,7 @@ class LinkMetadataBatchTest : ApiTestSupport() {
         domainId?.let { req.param("domainId", it) }
         filter?.let { req.param("filter", it) }
         meta.forEach { req.param("meta", it) }
-        return call(token, req)!!["items"].map { it["id"].asText() }
+        return call(token, req)!!["items"].values().map { it["id"].asString() }
     }
 
     @Test
@@ -39,15 +39,15 @@ class LinkMetadataBatchTest : ApiTestSupport() {
         assertTrue(search(ADMIN_TOKEN, domain.id, "campaign=winter_sale").isEmpty())
         assertEquals(listOf(winter.id), search(ADMIN_TOKEN, domain.id, "campaign=winter-sale"))
         // With the text filter, and across domains
-        assertEquals(listOf(summerFr.id), search(ADMIN_TOKEN, domain.id, "lang=fr", filter = summerFr["slug"].asText()))
+        assertEquals(listOf(summerFr.id), search(ADMIN_TOKEN, domain.id, "lang=fr", filter = summerFr["slug"].asString()))
         assertTrue(summerEn.id in search(ADMIN_TOKEN, null, "lang=en"))
         assertFalse(none.id in search(ADMIN_TOKEN, domain.id, "lang"))
 
         val values = call(ADMIN_TOKEN, get("/api/links/metadata").param("domainId", domain.id))!!
-        val campaign = values.first { it["key"].asText() == "campaign" }
+        val campaign = values.first { it["key"].asString() == "campaign" }
         assertEquals(3, campaign["linkCount"].asInt())
-        assertEquals(setOf("summer", "Summer", "winter-sale"), campaign["values"].map { it.asText() }.toSet())
-        assertEquals(listOf("campaign", "lang"), values.map { it["key"].asText() })
+        assertEquals(setOf("summer", "Summer", "winter-sale"), campaign["values"].values().map { it.asString() }.toSet())
+        assertEquals(listOf("campaign", "lang"), values.values().map { it["key"].asString() })
     }
 
     @Test
@@ -68,7 +68,7 @@ class LinkMetadataBatchTest : ApiTestSupport() {
 
         var result = call(editor, post("/api/links/batch").json(mapOf("ids" to ids, "action" to "set_metadata", "metadata" to mapOf("campaign" to "q3"))))!!
         assertEquals(2, result["count"].asInt())
-        assertEquals("growth", result["links"][0]["metadata"]["team"].asText(), "other entries are kept")
+        assertEquals("growth", result["links"][0]["metadata"]["team"].asString(), "other entries are kept")
         assertEquals(ids.toSet(), search(editor, domain.id, "campaign=q3").toSet())
 
         result = call(editor, post("/api/links/batch").json(mapOf("ids" to ids, "action" to "remove_metadata", "keys" to listOf("old"))))!!
@@ -76,7 +76,7 @@ class LinkMetadataBatchTest : ApiTestSupport() {
 
         val date = LocalDate.now().plusDays(30).toString()
         call(editor, post("/api/links/batch").json(mapOf("ids" to ids, "action" to "set_expiry", "expiryDate" to date)))
-        assertEquals(date, call(editor, get("/api/links/${a.id}"))!!["options"]["expiry"]["expiryDate"].asText())
+        assertEquals(date, call(editor, get("/api/links/${a.id}"))!!["options"]["expiry"]["expiryDate"].asString())
         call(editor, post("/api/links/batch").json(mapOf("ids" to ids, "action" to "set_expiry", "expiryDate" to null)))
         assertTrue(call(editor, get("/api/links/${a.id}"))!!["options"]["expiry"].isNull)
 

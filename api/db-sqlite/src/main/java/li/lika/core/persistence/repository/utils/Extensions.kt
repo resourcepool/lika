@@ -23,6 +23,6 @@ fun SortProperty.toValidDBProperty(): String {
     }
 }
 
-fun <T, U> Page<U>.toPageResponse(req: PageRequest, transform: (U) -> T): PageResponse<T> {
+fun <T, U : Any> Page<U>.toPageResponse(req: PageRequest, transform: (U) -> T): PageResponse<T> {
     return PageResponse(req, totalElements.toInt(), toList().map(transform))
 }

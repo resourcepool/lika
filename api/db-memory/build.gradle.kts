@@ -20,9 +20,9 @@ configurations.all {
 
 dependencies {
     implementation(project(":common"))
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("io.github.microutils:kotlin-logging-jvm:${Versions.kotlinLogging}")
+    implementation("org.slf4j:slf4j-api")
     runtimeOnly("com.h2database:h2:${Versions.h2}")
 
 

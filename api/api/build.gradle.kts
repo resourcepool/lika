@@ -55,19 +55,17 @@ dependencies {
         runtimeOnly(project(":db-memory"))
         println("Using Memory as database")
     }
-    implementation("com.fasterxml.jackson.core:jackson-core:${Versions.jackson}")
-    implementation("com.fasterxml.jackson.core:jackson-annotations:${Versions.jackson}")
-    implementation("com.fasterxml.jackson.core:jackson-databind:${Versions.jackson}")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:${Versions.jackson}")
-    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("tools.jackson.core:jackson-core")
+    implementation("com.fasterxml.jackson.core:jackson-annotations")
+    implementation("tools.jackson.core:jackson-databind")
+    implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-cache")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework:spring-tx")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
-    implementation("io.github.microutils:kotlin-logging-jvm:${Versions.kotlinLogging}")
+    implementation("org.slf4j:slf4j-api")
     implementation("com.github.ben-manes.caffeine:caffeine:${Versions.caffeine}")
     implementation("com.auth0:java-jwt:${Versions.javaJwt}")
     // Verifies the tokens of Keycloak and Firebase against their published keys
@@ -75,13 +73,14 @@ dependencies {
     implementation("io.netty:netty-all")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${Versions.springdoc}")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("io.mockk:mockk:${Versions.mockk}")
     testImplementation("org.springframework.security:spring-security-test")
     // Tests run against the in-memory database
     testImplementation("org.springframework:spring-jdbc")
     // Keycloak tests, skipped without Docker
     testImplementation("org.testcontainers:testcontainers")
-    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 
 }
 

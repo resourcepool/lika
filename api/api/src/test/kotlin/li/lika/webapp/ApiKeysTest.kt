@@ -25,7 +25,7 @@ class ApiKeysTest : ApiTestSupport() {
         assertTrue(key.secret.startsWith("lika_"))
         assertNull(key["key"]["secretHash"])
 
-        assertEquals(listOf(mine.id), call(key.secret, get("/api/domains"))!!.map { it.id })
+        assertEquals(listOf(mine.id), call(key.secret, get("/api/domains"))!!.values().map { it.id })
         createLink(key.secret, mine.id)
         createLink(key.secret, other.id, expectedStatus = 404)
         call(key.secret, get("/api/links").param("domainId", other.id), 404)
@@ -39,13 +39,13 @@ class ApiKeysTest : ApiTestSupport() {
         val bob = createKey(mapOf(domain.id to "editor"))
         val eve = createKey(mapOf(createDomain().id to "editor"))
         val link = createLink(alice.secret, domain.id)!!
-        assertEquals(alice.keyId, link["createdBy"].asText())
+        assertEquals(alice.keyId, link["createdBy"].asString())
 
         call(eve.secret, get("/api/links/${link.id}"), 404)
         call(eve.secret, delete("/api/links/${link.id}"), 404)
         call(eve.secret, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://evil.test", "domainId" to domain.id)), 404)
 
-        call(bob.secret, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://bob.test", "domainId" to domain.id, "slug" to link["slug"].asText())))
+        call(bob.secret, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://bob.test", "domainId" to domain.id, "slug" to link["slug"].asString())))
         call(bob.secret, delete("/api/links/${link.id}"))
         call(alice.secret, get("/api/links/${link.id}"), 404)
     }
@@ -55,7 +55,7 @@ class ApiKeysTest : ApiTestSupport() {
         val domain = createDomain()
         val link = createLink(ADMIN_TOKEN, domain.id)!!
         val viewer = createKey(mapOf(domain.id to "viewer"))
-        call(viewer.secret, get("/api/search/slug/${link["slug"].asText()}").param("domainId", domain.id))
+        call(viewer.secret, get("/api/search/slug/${link["slug"].asString()}").param("domainId", domain.id))
         call(viewer.secret, post("/api/links").json(mapOf("targetUrl" to "https://x.test", "domainId" to domain.id)), 403)
     }
 
@@ -65,8 +65,8 @@ class ApiKeysTest : ApiTestSupport() {
         val d2 = createDomain()
         createLink(ADMIN_TOKEN, d1.id)
         createLink(ADMIN_TOKEN, d2.id)
-        val hosts = call(ADMIN_TOKEN, get("/api/links").param("limit", "50"))!!["items"].map { it["host"].asText() }.toSet()
-        assertTrue(hosts.containsAll(setOf(d1["host"].asText(), d2["host"].asText())))
+        val hosts = call(ADMIN_TOKEN, get("/api/links").param("limit", "50"))!!["items"].values().map { it["host"].asString() }.toSet()
+        assertTrue(hosts.containsAll(setOf(d1["host"].asString(), d2["host"].asString())))
     }
 
     @Test
@@ -74,9 +74,9 @@ class ApiKeysTest : ApiTestSupport() {
         val domain = createDomain()
         val taken = createLink(ADMIN_TOKEN, domain.id)!!
         val link = createLink(ADMIN_TOKEN, domain.id)!!
-        val edited = call(ADMIN_TOKEN, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://new.test", "domainId" to domain.id, "slug" to link["slug"].asText())))!!
-        assertEquals(link["createdDateTime"].asText(), edited["createdDateTime"].asText())
-        call(ADMIN_TOKEN, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://new.test", "domainId" to domain.id, "slug" to taken["slug"].asText())), 409)
+        val edited = call(ADMIN_TOKEN, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://new.test", "domainId" to domain.id, "slug" to link["slug"].asString())))!!
+        assertEquals(link["createdDateTime"].asString(), edited["createdDateTime"].asString())
+        call(ADMIN_TOKEN, put("/api/links").json(mapOf("id" to link.id, "targetUrl" to "https://new.test", "domainId" to domain.id, "slug" to taken["slug"].asString())), 409)
     }
 
     @Test
@@ -138,7 +138,7 @@ class ApiKeysTest : ApiTestSupport() {
         call(manager.access, post("/api/keys").json(mapOf("name" to "x", "admin" to true)), 403)
         val foreign = createKey(mapOf(managed.id to "editor", other.id to "viewer"))
 
-        val visible = call(manager.access, get("/api/keys"))!!.map { it.id }
+        val visible = call(manager.access, get("/api/keys"))!!.values().map { it.id }
         assertTrue(mine.keyId in visible)
         assertFalse(foreign.keyId in visible)
         call(manager.access, delete("/api/keys/${foreign.keyId}"), 404)
@@ -159,11 +159,11 @@ class ApiKeysTest : ApiTestSupport() {
 
         migration.migrate()
 
-        assertEquals(setOf(granted.id, owned.id), call(rw, get("/api/domains"))!!.map { it.id }.toSet())
+        assertEquals(setOf(granted.id, owned.id), call(rw, get("/api/domains"))!!.values().map { it.id }.toSet())
         createLink(rw, owned.id)
         call(ro, post("/api/links").json(mapOf("targetUrl" to "https://x.test", "domainId" to granted.id)), 403)
         assertEquals(0, jdbc.queryForObject("select count(*) from accounts", Int::class.java))
-        val keys = call(ADMIN_TOKEN, get("/api/keys"))!!.map { it["name"].asText() }
+        val keys = call(ADMIN_TOKEN, get("/api/keys"))!!.values().map { it["name"].asString() }
         assertTrue(keys.containsAll(listOf(id, "$id (read)")))
     }
 }

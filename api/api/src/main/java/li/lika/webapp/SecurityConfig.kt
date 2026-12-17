@@ -1,13 +1,13 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import jakarta.annotation.PostConstruct
 import li.lika.common.security.CredentialsResolver
 import li.lika.core.props.CorsProperties
 import li.lika.core.props.ServerProperties
 import li.lika.security.*
 import li.lika.security.models.Authorities
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -28,7 +28,7 @@ class SecurityConfig(
     private val mapper: ObjectMapper
 ) {
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     @PostConstruct
     fun logEnvInfo() {

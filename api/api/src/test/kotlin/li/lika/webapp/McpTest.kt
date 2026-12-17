@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -20,7 +20,7 @@ class McpTest : ApiTestSupport() {
         return if (body.isBlank()) null else mapper.readTree(body)
     }
 
-    private fun tools(token: String): Set<String> = rpc(token, "tools/list")!!["result"]["tools"].map { it["name"].asText() }.toSet()
+    private fun tools(token: String): Set<String> = rpc(token, "tools/list")!!["result"]["tools"].values().map { it["name"].asString() }.toSet()
 
     private fun callTool(token: String, name: String, arguments: Map<String, Any?> = emptyMap()): JsonNode =
         rpc(token, "tools/call", mapOf("name" to name, "arguments" to arguments))!!["result"]
@@ -45,7 +45,7 @@ class McpTest : ApiTestSupport() {
         val body = mvc.perform(post("/mcp").header("X-Api-Key", key).contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
             .content("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""))
             .andExpect(status().isOk).andReturn().response.contentAsString
-        assertTrue(mapper.readTree(body)["result"]["tools"].any { it["name"].asText() == "create_domain" })
+        assertTrue(mapper.readTree(body)["result"]["tools"].any { it["name"].asString() == "create_domain" })
         mvc.perform(post("/mcp").header("X-Api-Key", "not-a-key").contentType(MediaType.APPLICATION_JSON)
             .content("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")).andExpect(status().isUnauthorized)
     }
@@ -53,11 +53,11 @@ class McpTest : ApiTestSupport() {
     @Test
     fun `initialize negotiates the protocol, notifications are accepted`() {
         val init = rpc(ADMIN_TOKEN, "initialize", mapOf("protocolVersion" to "2025-06-18", "capabilities" to emptyMap<String, Any>(), "clientInfo" to mapOf("name" to "test", "version" to "1")))!!["result"]
-        assertEquals("2025-06-18", init["protocolVersion"].asText())
-        assertEquals("lika", init["serverInfo"]["name"].asText())
+        assertEquals("2025-06-18", init["protocolVersion"].asString())
+        assertEquals("lika", init["serverInfo"]["name"].asString())
         assertTrue(init["capabilities"].has("tools"))
-        assertTrue(init["instructions"].asText().contains("list_domains"))
-        assertEquals("2025-11-25", rpc(ADMIN_TOKEN, "initialize", mapOf("protocolVersion" to "1999-01-01"))!!["result"]["protocolVersion"].asText())
+        assertTrue(init["instructions"].asString().contains("list_domains"))
+        assertEquals("2025-11-25", rpc(ADMIN_TOKEN, "initialize", mapOf("protocolVersion" to "1999-01-01"))!!["result"]["protocolVersion"].asString())
 
         mvc.perform(post("/mcp").auth(ADMIN_TOKEN).contentType(MediaType.APPLICATION_JSON).content("""{"jsonrpc":"2.0","method":"notifications/initialized"}"""))
             .andExpect(status().isAccepted)
@@ -94,20 +94,20 @@ class McpTest : ApiTestSupport() {
             "expiryDate" to "2099-12-31", "metadata" to mapOf("campaign" to "mcp")))
         assertFalse(created["isError"].asBoolean())
         val link = created["structuredContent"]
-        assertEquals("https://${domain["host"].asText()}/from-mcp", link["shortenedUrl"].asText())
-        assertTrue(created["content"][0]["text"].asText().contains("from-mcp"))
+        assertEquals("https://${domain["host"].asString()}/from-mcp", link["shortenedUrl"].asString())
+        assertTrue(created["content"][0]["text"].asString().contains("from-mcp"))
 
         val updated = callTool(key, "update_link", mapOf("id" to link.id, "targetUrl" to "https://example.com/changed"))["structuredContent"]
-        assertEquals("https://example.com/changed", updated["targetUrl"].asText())
-        assertEquals("2099-12-31", updated["options"]["expiry"]["expiryDate"].asText(), "fields not given are kept")
-        assertEquals("mcp", updated["metadata"]["campaign"].asText())
+        assertEquals("https://example.com/changed", updated["targetUrl"].asString())
+        assertEquals("2099-12-31", updated["options"]["expiry"]["expiryDate"].asString(), "fields not given are kept")
+        assertEquals("mcp", updated["metadata"]["campaign"].asString())
 
         val found = callTool(key, "search_links", mapOf("domainId" to domain.id, "query" to "from-mcp"))["structuredContent"]
         assertEquals(1, found["totalItemCount"].asInt())
 
         val taken = callTool(key, "create_link", mapOf("domainId" to domain.id, "targetUrl" to "https://x.test", "slug" to "from-mcp"))
         assertTrue(taken["isError"].asBoolean())
-        assertTrue(taken["content"][0]["text"].asText().contains("slug-already-exists") || taken["content"][0]["text"].asText().contains("already"))
+        assertTrue(taken["content"][0]["text"].asString().contains("slug-already-exists") || taken["content"][0]["text"].asString().contains("already"))
 
         val elsewhere = callTool(key, "create_link", mapOf("domainId" to createDomain().id, "targetUrl" to "https://x.test"))
         assertTrue(elsewhere["isError"].asBoolean())
@@ -126,31 +126,31 @@ class McpTest : ApiTestSupport() {
         val key = userKey(createUser(mapOf(managed.id to "manager")))
         val invited = callTool(key, "invite_user", mapOf("email" to "${unique("mcp")}@lika.test", "domains" to mapOf(managed.id to "editor")))
         assertFalse(invited["isError"].asBoolean())
-        assertTrue(invited["structuredContent"]["link"].asText().contains("/invite/"))
+        assertTrue(invited["structuredContent"]["link"].asString().contains("/invite/"))
         assertTrue(callTool(key, "invite_user", mapOf("email" to "${unique("mcp")}@lika.test", "domains" to mapOf(other.id to "editor")))["isError"].asBoolean())
 
         val appKey = callTool(key, "create_api_key", mapOf("name" to "site", "domains" to mapOf(managed.id to "editor")))["structuredContent"]
-        assertTrue(appKey["secret"].asText().startsWith("lika_"))
+        assertTrue(appKey["secret"].asString().startsWith("lika_"))
     }
 
     @Test
     fun `skills are resources tailored to the caller`() {
         val domain = createDomain()
         val editor = userKey(createUser(mapOf(domain.id to "editor")))
-        val resources = rpc(editor, "resources/list")!!["result"]["resources"].map { it["uri"].asText() }
+        val resources = rpc(editor, "resources/list")!!["result"]["resources"].values().map { it["uri"].asString() }
         assertEquals(listOf("skill://lika-links/SKILL.md", "skill://lika-rest-api/SKILL.md"), resources)
 
         val content = rpc(editor, "resources/read", mapOf("uri" to "skill://lika-links/SKILL.md"))!!["result"]["contents"][0]
-        assertEquals("text/markdown", content["mimeType"].asText())
-        val markdown = content["text"].asText()
+        assertEquals("text/markdown", content["mimeType"].asString())
+        val markdown = content["text"].asString()
         assertTrue(markdown.startsWith("---\nname: lika-links\ndescription: \"Create, find"))
         assertTrue(markdown.contains("\n# Short links on Lika\n"), "not indented")
-        assertTrue(markdown.contains("`${domain["host"].asText()}` (id `${domain.id}`): **editor**"))
+        assertTrue(markdown.contains("`${domain["host"].asString()}` (id `${domain.id}`): **editor**"))
         assertEquals(-32602, rpc(editor, "resources/read", mapOf("uri" to "skill://lika-admin/SKILL.md"))!!["error"]["code"].asInt())
 
-        val admin = rpc(ADMIN_TOKEN, "resources/list")!!["result"]["resources"].map { it["name"].asText() }
+        val admin = rpc(ADMIN_TOKEN, "resources/list")!!["result"]["resources"].values().map { it["name"].asString() }
         assertEquals(listOf("lika-links", "lika-access", "lika-admin", "lika-rest-api"), admin)
-        assertTrue(callTool(ADMIN_TOKEN, "get_skill", mapOf("name" to "lika-admin"))["content"][0]["text"].asText().contains("# Administering Lika"))
+        assertTrue(callTool(ADMIN_TOKEN, "get_skill", mapOf("name" to "lika-admin"))["content"][0]["text"].asString().contains("# Administering Lika"))
     }
 
     @Test
@@ -158,22 +158,22 @@ class McpTest : ApiTestSupport() {
         val init = rpc(ADMIN_TOKEN, "initialize", mapOf("protocolVersion" to "2025-11-25"))!!["result"]
         assertTrue(init["capabilities"]["extensions"].has("io.modelcontextprotocol/skills"))
         val discover = rpc(ADMIN_TOKEN, "server/discover")!!["result"]
-        assertTrue("2026-07-28" in discover["supportedVersions"].map { it.asText() })
+        assertTrue("2026-07-28" in discover["supportedVersions"].values().map { it.asString() })
         assertTrue(discover["capabilities"]["extensions"].has("io.modelcontextprotocol/skills"))
 
         val list = rpc(ADMIN_TOKEN, "skills/list")!!["result"]
-        assertEquals("complete", list["resultType"].asText())
-        val admin = list["skills"].first { it["frontmatter"]["name"].asText() == "lika-admin" }
-        assertEquals("skill://lika-admin/SKILL.md", admin["uri"].asText())
-        assertTrue(admin["frontmatter"]["description"].asText().startsWith("Administer Lika: domains"))
+        assertEquals("complete", list["resultType"].asString())
+        val admin = list["skills"].first { it["frontmatter"]["name"].asString() == "lika-admin" }
+        assertEquals("skill://lika-admin/SKILL.md", admin["uri"].asString())
+        assertTrue(admin["frontmatter"]["description"].asString().startsWith("Administer Lika: domains"))
 
         // The manifest matches the bytes served, and the frontmatter parses back to the entry's
-        val text = rpc(ADMIN_TOKEN, "resources/read", mapOf("uri" to admin["uri"].asText()))!!["result"]["contents"][0]["text"].asText()
+        val text = rpc(ADMIN_TOKEN, "resources/read", mapOf("uri" to admin["uri"].asString()))!!["result"]["contents"][0]["text"].asString()
         val bytes = text.toByteArray(Charsets.UTF_8)
         val file = admin["resources"].single()
         assertEquals(bytes.size, file["size"].asInt())
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        assertEquals("sha256:$sha", file["digest"].asText())
+        assertEquals("sha256:$sha", file["digest"].asString())
         val yaml = org.yaml.snakeyaml.Yaml().load<Map<String, Any>>(text.removePrefix("---\n").substringBefore("\n---\n"))
         assertEquals(mapper.convertValue(admin["frontmatter"], Map::class.java), yaml)
 
@@ -188,7 +188,7 @@ class McpTest : ApiTestSupport() {
         val session = createUser(mapOf(domain.id to "viewer"))
         val key = userKey(session)
         assertTrue(key.startsWith("lika_u_"))
-        assertEquals(key.take(11), call(session.access, get("/api/me"))!!["apiKeys"].single()["prefix"].asText())
+        assertEquals(key.take(11), call(session.access, get("/api/me"))!!["apiKeys"].single()["prefix"].asString())
 
         call(key, get("/api/domains"), 403)
         call(key, get("/api/me"), 403)
@@ -197,7 +197,7 @@ class McpTest : ApiTestSupport() {
         // Rights follow the user immediately
         call(adminSession().access, put("/api/users/${session.userId}/access").json(mapOf("domains" to mapOf(domain.id to "editor"))))
         assertTrue("create_link" in tools(key))
-        assertFalse(call(ADMIN_TOKEN, get("/api/keys"))!!.any { it["userId"]?.asText() == session.userId }, "not listed with application keys")
+        assertFalse(call(ADMIN_TOKEN, get("/api/keys"))!!.any { it["userId"]?.asString() == session.userId }, "not listed with application keys")
 
         call(adminSession().access, post("/api/users/${session.userId}/disable"))
         rpc(key, "tools/list", expectedStatus = 401)
@@ -227,7 +227,7 @@ class McpTest : ApiTestSupport() {
 
         tools(cursor)
         val keys = call(session.access, get("/api/me/api-keys"))!!
-        assertEquals(listOf("Claude Desktop", "Cursor"), keys.map { it["name"].asText() })
+        assertEquals(listOf("Claude Desktop", "Cursor"), keys.values().map { it["name"].asString() })
         assertTrue(keys[0]["lastUsedAt"].isNull, "Claude Desktop was never used")
         assertFalse(keys[1]["lastUsedAt"].isNull)
         assertFalse(keys.toString().contains(cursor), "secrets are shown once")
@@ -237,7 +237,7 @@ class McpTest : ApiTestSupport() {
         call(session.access, delete("/api/me/api-keys/${keys[1].id}"), 204)
         rpc(cursor, "tools/list", expectedStatus = 401)
         tools(desktop)
-        assertEquals(listOf("Claude Desktop"), call(session.access, get("/api/me"))!!["apiKeys"].map { it["name"].asText() })
+        assertEquals(listOf("Claude Desktop"), call(session.access, get("/api/me"))!!["apiKeys"].values().map { it["name"].asString() })
 
         // The name is free again
         userKey(session, "Cursor")

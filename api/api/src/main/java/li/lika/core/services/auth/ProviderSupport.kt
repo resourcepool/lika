@@ -1,7 +1,7 @@
 package li.lika.core.services.auth
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import li.lika.common.exceptions.IdentityProviderException
 import li.lika.common.models.LikaClaims
 import org.springframework.http.MediaType
@@ -70,7 +70,7 @@ open class ProviderSupport(protected val mapper: ObjectMapper, private val provi
             else -> null
         }
         val authTime = (jwt.claims["auth_time"] as? Number)?.toLong()?.let { Instant.ofEpochSecond(it) } ?: jwt.claims["auth_time"] as? Instant
-        return VerifiedToken(jwt.subject, claims, jwt.getClaimAsString("email")?.lowercase(), jwt.getClaim<Any>("email_verified") == true, authTime,
+        return VerifiedToken(requireNotNull(jwt.subject) { "Token without subject" }, claims, jwt.getClaimAsString("email")?.lowercase(), jwt.getClaim<Any>("email_verified") == true, authTime,
             jwt.getClaimAsString("sid"))
     }
 

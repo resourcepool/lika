@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import li.lika.common.models.EngagementResolution
 import li.lika.common.persistence.DeeplinkDao
 import li.lika.common.persistence.EngagementDao
@@ -26,7 +26,7 @@ class EngagementTest : ApiTestSupport() {
     lateinit var deeplinkDao: DeeplinkDao
 
     private fun visit(domain: JsonNode, link: JsonNode, times: Int = 1) = repeat(times) {
-        mvc.perform(get("/${link["slug"].asText()}").header("Host", domain["host"].asText()))
+        mvc.perform(get("/${link["slug"].asString()}").header("Host", domain["host"].asString()))
     }
 
     private fun report(token: String, range: String, domainId: String? = null, linkId: String? = null, expectedStatus: Int = 200): JsonNode? {
@@ -59,24 +59,24 @@ class EngagementTest : ApiTestSupport() {
         // Asking for the password is a visit; a link which does not resolve has none
         visit(domain, protected)
         visit(domain, expired)
-        mvc.perform(get("/${unique("missing")}").header("Host", domain["host"].asText()))
+        mvc.perform(get("/${unique("missing")}").header("Host", domain["host"].asString()))
 
         val live = report(ADMIN_TOKEN, "24h", domain.id)!!
-        assertEquals("hour", live["resolution"].asText())
+        assertEquals("hour", live["resolution"].asString())
         assertEquals(24, live["series"].size())
         assertEquals(5, live["total"].asInt())
         assertEquals(5, live["series"].last()["count"].asInt(), "counted in the current hour")
-        assertEquals(listOf(busy.id, protected.id, quiet.id).take(1), live["links"].map { it["link"]["id"].asText() }.take(1))
+        assertEquals(listOf(busy.id, protected.id, quiet.id).take(1), live["links"].values().map { it["link"]["id"].asString() }.take(1))
         assertEquals(3, live["links"][0]["count"].asInt())
         assertEquals(3, live["links"].size())
         assertEquals(5, live["domains"].single()["count"].asInt())
         assertFalse(live.toString().contains("passwordHash"))
 
         val ofLink = report(ADMIN_TOKEN, "30d", linkId = busy.id)!!
-        assertEquals("day", ofLink["resolution"].asText())
+        assertEquals("day", ofLink["resolution"].asString())
         assertEquals(30, ofLink["series"].size())
         assertEquals(3, ofLink["total"].asInt())
-        assertEquals(busy.id, ofLink["link"]["id"].asText())
+        assertEquals(busy.id, ofLink["link"]["id"].asString())
         assertTrue(ofLink["links"].isEmpty)
 
         assertEquals(52, report(ADMIN_TOKEN, "12m", domain.id)!!["series"].size())
@@ -95,11 +95,11 @@ class EngagementTest : ApiTestSupport() {
 
         val all = report(viewer, "7d")!!
         assertEquals(2, all["total"].asInt())
-        assertEquals(listOf(mine.id), all["domains"].map { it["domainId"].asText() })
-        assertEquals(listOf(link.id), all["links"].map { it["link"]["id"].asText() })
+        assertEquals(listOf(mine.id), all["domains"].values().map { it["domainId"].asString() })
+        assertEquals(listOf(link.id), all["links"].values().map { it["link"]["id"].asString() })
         report(viewer, "7d", domainId = other.id, expectedStatus = 404)
         report(viewer, "7d", linkId = hidden.id, expectedStatus = 404)
-        assertEquals(6, report(ADMIN_TOKEN, "7d")!!["domains"].filter { it["domainId"].asText() in setOf(mine.id, other.id) }.sumOf { it["count"].asInt() })
+        assertEquals(6, report(ADMIN_TOKEN, "7d")!!["domains"].filter { it["domainId"].asString() in setOf(mine.id, other.id) }.sumOf { it["count"].asInt() })
     }
 
     @Test
@@ -155,16 +155,16 @@ class EngagementTest : ApiTestSupport() {
         visit(domain, used)
 
         val unused = call(ADMIN_TOKEN, get("/api/links/unused").param("domainId", domain.id))!!
-        assertEquals(listOf(forgotten.id), unused["links"].map { it["id"].asText() })
+        assertEquals(listOf(forgotten.id), unused["links"].values().map { it["id"].asString() })
         assertEquals(1, unused["total"].asInt())
         // Visits are counted since this test run: not for a year yet
-        assertEquals(unused["trackedSince"].asText(), unused["since"].asText())
+        assertEquals(unused["trackedSince"].asString(), unused["since"].asString())
         assertFalse(unused.toString().contains(recent.id))
 
         val viewer = createKey(mapOf(domain.id to "viewer")).secret
-        assertEquals(listOf(forgotten.id), call(viewer, get("/api/links/unused"))!!["links"].map { it["id"].asText() })
+        assertEquals(listOf(forgotten.id), call(viewer, get("/api/links/unused"))!!["links"].values().map { it["id"].asString() })
         call(viewer, get("/api/links/unused").param("domainId", other.id), 404)
-        assertTrue(call(ADMIN_TOKEN, get("/api/links/unused"))!!["links"].map { it["id"].asText() }.containsAll(listOf(forgotten.id, elsewhere.id)))
+        assertTrue(call(ADMIN_TOKEN, get("/api/links/unused"))!!["links"].values().map { it["id"].asString() }.containsAll(listOf(forgotten.id, elsewhere.id)))
     }
 
     @Test

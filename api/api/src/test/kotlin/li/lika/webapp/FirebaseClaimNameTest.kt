@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
@@ -62,7 +62,7 @@ class FirebaseClaimNameTest : ApiTestSupport() {
         // An account another application already gave a claim, including one named lika
         val email = "${unique("shared")}@lika.test"
         val created = emulator("accounts:signUp", mapOf("email" to email, "password" to PASSWORD, "returnSecureToken" to true), admin = false)
-        val id = created["localId"].asText()
+        val id = created["localId"].asString()
         emulator("accounts:update", mapOf("localId" to id, "emailVerified" to true, "customAttributes" to """{"role":"accountant","lika":"theirs"}"""))
 
         val domain = createDomain()
@@ -71,15 +71,15 @@ class FirebaseClaimNameTest : ApiTestSupport() {
 
         val session = login(email)
         val claims = claimsOf(session.access)
-        assertEquals("editor", claims[CLAIM]["domains"][domain.id].asText())
-        assertEquals("accountant", claims["role"].asText())
-        assertEquals("theirs", claims["lika"].asText(), "a claim named lika belonging to another application is left alone")
+        assertEquals("editor", claims[CLAIM]["domains"][domain.id].asString())
+        assertEquals("accountant", claims["role"].asString())
+        assertEquals("theirs", claims["lika"].asString(), "a claim named lika belonging to another application is left alone")
         createLink(session.access, domain.id)
 
         call(admin(), delete("/api/users/${session.userId}"), 204)
         val left = customClaims(email)
         assertTrue(left[CLAIM] == null, "the claim of Lika is removed")
-        assertEquals("accountant", left["role"].asText())
-        assertEquals("theirs", left["lika"].asText())
+        assertEquals("accountant", left["role"].asString())
+        assertEquals("theirs", left["lika"].asString())
     }
 }

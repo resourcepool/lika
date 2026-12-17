@@ -2,10 +2,10 @@ package li.lika.security.models.security.utils
 
 import li.lika.security.core.Headers
 import li.lika.security.models.CredentialsType
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 
 object AuthenticationConverterUtils {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     /** Authorization: Bearer first, then X-Api-Key, then the query parameter */
     fun getCredentials(authHeaders: List<String>?, apiKeyHeaders: List<String>?, queryParams: List<String>?): Pair<CredentialsType, String>? {

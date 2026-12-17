@@ -1,6 +1,6 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -70,7 +70,7 @@ class KeycloakProviderTest : ApiTestSupport() {
 
     private fun keycloakAdmin(): String {
         val form = LinkedMultiValueMap<String, String>().apply { add("grant_type", "password"); add("client_id", "admin-cli"); add("username", "admin"); add("password", "admin") }
-        return mapper.readTree(http.post().uri("${url()}/realms/master/protocol/openid-connect/token").contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(String::class.java))["access_token"].asText()
+        return mapper.readTree(http.post().uri("${url()}/realms/master/protocol/openid-connect/token").contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(String::class.java))["access_token"].asString()
     }
 
     private fun keycloakUser(email: String): JsonNode =
@@ -85,18 +85,18 @@ class KeycloakProviderTest : ApiTestSupport() {
         return keycloakLogin(email, PASSWORD)
     }
 
-    private val JsonNode.kcAccess: String get() = this["access_token"].asText()
-    private val JsonNode.kcRefresh: String get() = this["refresh_token"].asText()
+    private val JsonNode.kcAccess: String get() = this["access_token"].asString()
+    private val JsonNode.kcRefresh: String get() = this["refresh_token"].asString()
 
     @Test
     fun `the web app gets the sign-in configuration of Keycloak`() {
         val config = anonymous(get("/api/auth/config"))!!
-        assertEquals("keycloak", config["provider"].asText())
+        assertEquals("keycloak", config["provider"].asString())
         assertFalse(config["passwordSignIn"].asBoolean())
-        assertEquals("${url()}/realms/lika/protocol/openid-connect/auth", config["sso"]["authorizationEndpoint"].asText())
-        assertEquals("lika", config["sso"]["clientId"].asText())
-        assertEquals("provider", config["passwordReset"].asText())
-        assertEquals("${url()}/realms/lika/account", config["accountUrl"].asText())
+        assertEquals("${url()}/realms/lika/protocol/openid-connect/auth", config["sso"]["authorizationEndpoint"].asString())
+        assertEquals("lika", config["sso"]["clientId"].asString())
+        assertEquals("provider", config["passwordReset"].asString())
+        assertEquals("${url()}/realms/lika/account", config["accountUrl"].asString())
     }
 
     @Test
@@ -106,7 +106,7 @@ class KeycloakProviderTest : ApiTestSupport() {
         assertTrue(claims["admin"].asBoolean(), "the mapper puts the attribute in the token")
         val me = call(session.kcAccess, get("/api/me"))!!
         assertTrue(me["user"]["admin"].asBoolean())
-        assertEquals(keycloakUser("root@lika.test")["id"].asText(), me["user"]["externalId"].asText())
+        assertEquals(keycloakUser("root@lika.test")["id"].asString(), me["user"]["externalId"].asString())
         call(session.kcAccess, get("/api/admin/domains"))
     }
 
@@ -121,9 +121,9 @@ class KeycloakProviderTest : ApiTestSupport() {
         anonymous(post("/api/auth/invitations/${invitation.linkToken}/accept").json(mapOf("password" to PASSWORD)), 204)
 
         val session = keycloakLogin(email, PASSWORD)
-        assertEquals("editor", claimsOf(session.kcAccess)["lika"]["domains"][domain.id].asText())
+        assertEquals("editor", claimsOf(session.kcAccess)["lika"]["domains"][domain.id].asString())
         createLink(session.kcAccess, domain.id)
-        assertEquals(listOf(domain.id), call(session.kcAccess, get("/api/domains"))!!.map { it.id })
+        assertEquals(listOf(domain.id), call(session.kcAccess, get("/api/domains"))!!.values().map { it.id })
     }
 
     @Test
@@ -138,9 +138,9 @@ class KeycloakProviderTest : ApiTestSupport() {
         val first = keycloakLogin(ADA, ADA_PASSWORD)
         assertTrue(claimsOf(first.kcAccess)["lika"] == null)
         val session = refresh(first.kcRefresh)!!
-        assertEquals("active", session["user"]["status"].asText())
-        assertEquals("viewer", claimsOf(session.access)["lika"]["domains"][domain.id].asText())
-        assertEquals(listOf(domain.id), call(session.access, get("/api/domains"))!!.map { it.id })
+        assertEquals("active", session["user"]["status"].asString())
+        assertEquals("viewer", claimsOf(session.access)["lika"]["domains"][domain.id].asString())
+        assertEquals(listOf(domain.id), call(session.access, get("/api/domains"))!!.values().map { it.id })
     }
 
     @Test
@@ -153,8 +153,8 @@ class KeycloakProviderTest : ApiTestSupport() {
                 "credentials" to listOf(mapOf("type" to "password", "value" to PASSWORD, "temporary" to false))))
             .retrieve().toBodilessEntity()
         val session = keycloakLogin(email, PASSWORD)
-        assertEquals("not-invited", call(session.kcAccess, get("/api/domains"), 403)!!["errorCode"].asText())
-        assertEquals("not-invited", refresh(session.kcRefresh, 403)!!["errorCode"].asText())
+        assertEquals("not-invited", call(session.kcAccess, get("/api/domains"), 403)!!["errorCode"].asString())
+        assertEquals("not-invited", refresh(session.kcRefresh, 403)!!["errorCode"].asString())
     }
 
     @Test
@@ -169,9 +169,9 @@ class KeycloakProviderTest : ApiTestSupport() {
         val session = keycloakLogin(email, PASSWORD)
 
         call(admin.kcAccess, put("/api/users/$userId/access").json(mapOf("domains" to mapOf(d2.id to "editor"))))
-        assertEquals("token-stale", call(session.kcAccess, get("/api/domains"), 401)!!["errorCode"].asText())
+        assertEquals("token-stale", call(session.kcAccess, get("/api/domains"), 401)!!["errorCode"].asString())
         val renewed = refresh(session.kcRefresh)!!
-        assertEquals("editor", claimsOf(renewed.access)["lika"]["domains"][d2.id].asText())
+        assertEquals("editor", claimsOf(renewed.access)["lika"]["domains"][d2.id].asString())
         assertEquals(2, call(renewed.access, get("/api/domains"))!!.size())
 
         // Sign out everywhere: the Keycloak session is no longer accepted by Lika
@@ -194,8 +194,8 @@ class KeycloakProviderTest : ApiTestSupport() {
     fun `passwords are managed by Keycloak`() {
         val admin = keycloakAdminSession()
         call(admin.kcAccess, post("/api/me/password").json(mapOf("currentPassword" to PASSWORD, "newPassword" to "another password 1")), 400)
-        assertEquals("unsupported-by-provider", anonymous(post("/api/auth/password/forgot").json(mapOf("email" to ADA)), 400)!!["errorCode"].asText())
-        assertEquals("unsupported-by-provider", anonymous(post("/api/auth/login").json(mapOf("email" to ADA, "password" to ADA_PASSWORD)), 400)!!["errorCode"].asText())
+        assertEquals("unsupported-by-provider", anonymous(post("/api/auth/password/forgot").json(mapOf("email" to ADA)), 400)!!["errorCode"].asString())
+        assertEquals("unsupported-by-provider", anonymous(post("/api/auth/login").json(mapOf("email" to ADA, "password" to ADA_PASSWORD)), 400)!!["errorCode"].asString())
     }
 
     @Test

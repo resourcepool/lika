@@ -11,7 +11,7 @@ import org.springframework.cache.CacheManager
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -34,7 +34,7 @@ class UserService(
     private val cacheManager: CacheManager,
     private val keys: ApiKeyService
 ) {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     /** Provider id → Lika id, stable once linked */
     private val externalIds = ConcurrentHashMap<String, String>()
@@ -59,7 +59,9 @@ class UserService(
 
     /** Cached: used on every authenticated request */
     fun findCached(id: String): User? {
-        return cacheManager.getCache(USERS_CACHE)?.get(id) { userDao.findById(id) } ?: userDao.findById(id)
+        val cache = cacheManager.getCache(USERS_CACHE)
+        cache?.get(id, User::class.java)?.let { return it }
+        return userDao.findById(id)?.also { cache?.put(id, it) }
     }
 
     fun findById(id: String): User = userDao.findById(id) ?: throw UserNotFoundException()
@@ -340,7 +342,7 @@ class UserService(
 
     fun hashPassword(password: String): String {
         checkPassword(password)
-        return passwordEncoder.encode(password)
+        return passwordEncoder.encode(password)!!
     }
 
     fun passwordMatches(user: User, password: String): Boolean =

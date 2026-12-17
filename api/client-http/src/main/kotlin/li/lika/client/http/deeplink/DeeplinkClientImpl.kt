@@ -51,7 +51,7 @@ class DeeplinkClientImpl(
     override fun findOneByDomainIdAndSlug(domainId: String, slug: String): Mono<Deeplink> {
         return authenticator.wrap(
             webClient.get()
-                .uri("/api/search/slug/${slug}?domainId=${URLEncoder.encode(domainId.trim().toLowerCase(), UTF_8)}")
+                .uri("/api/search/slug/${slug}?domainId=${URLEncoder.encode(domainId.trim().lowercase(), UTF_8)}")
                 .retrieve()
                 .bodyToMono<Deeplink>()
                 .onErrorMap(WebClientResponseException::class.java, errorHandler::parseWebClientResponseException)

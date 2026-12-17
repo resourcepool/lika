@@ -6,7 +6,7 @@
 # Runtime configuration: environment variables, see docs/CONFIGURATION.md.
 # SQLite stores its file in /data: mount a volume there.
 
-FROM eclipse-temurin:21.0.13_9-jdk-resolute AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-resolute AS build
 # sqlite, postgres, mongo or memory (data lost on restart)
 ARG DB=sqlite
 WORKDIR /src
@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/root/.gradle \
     && ./gradlew --no-daemon :api:bootJar $FLAG \
     && cp api/build/libs/api.jar /app.jar
 
-FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24
+FROM eclipse-temurin:25.0.5.1_2-jre-alpine-3.24
 RUN addgroup -S lika && adduser -S lika -G lika \
     && mkdir /data && chown lika:lika /data
 COPY --from=build /app.jar /app/app.jar

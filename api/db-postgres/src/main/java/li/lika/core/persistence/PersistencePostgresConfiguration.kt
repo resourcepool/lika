@@ -3,7 +3,7 @@ package li.lika.core.persistence
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import li.lika.core.persistence.props.PostgresProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -15,7 +15,7 @@ import javax.sql.DataSource
 @EnableConfigurationProperties(PostgresProperties::class)
 class PersistencePostgresConfiguration {
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     @Bean
     fun dataSource(props: PostgresProperties): DataSource {

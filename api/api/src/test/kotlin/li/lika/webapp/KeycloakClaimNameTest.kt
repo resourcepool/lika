@@ -1,7 +1,7 @@
 package li.lika.webapp
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.node.ObjectNode
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ObjectNode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -32,7 +32,7 @@ class KeycloakClaimNameTest : ApiTestSupport() {
 
         /** dev realm, plus the mapper Lika created with the default claim name */
         private fun realm(): String {
-            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+            val mapper = tools.jackson.databind.ObjectMapper()
             val realm = mapper.readTree(Files.readString(Path.of("../../dev/keycloak/lika-realm.json"))) as ObjectNode
             val client = realm["clients"][0] as ObjectNode
             client.putArray("protocolMappers").add(mapper.valueToTree<JsonNode>(mapOf(
@@ -75,10 +75,10 @@ class KeycloakClaimNameTest : ApiTestSupport() {
     }
 
     private fun keycloakLogin(email: String, password: String): String = token("lika", mapOf("grant_type" to "password", "client_id" to "lika",
-        "client_secret" to "lika-dev-secret", "username" to email, "password" to password, "scope" to "openid"))["access_token"].asText()
+        "client_secret" to "lika-dev-secret", "username" to email, "password" to password, "scope" to "openid"))["access_token"].asString()
 
     private fun keycloakGet(path: String): JsonNode {
-        val admin = token("master", mapOf("grant_type" to "password", "client_id" to "admin-cli", "username" to "admin", "password" to "admin"))["access_token"].asText()
+        val admin = token("master", mapOf("grant_type" to "password", "client_id" to "admin-cli", "username" to "admin", "password" to "admin"))["access_token"].asString()
         return mapper.readTree(http.get().uri("${url()}/admin/realms/lika$path").header("Authorization", "Bearer $admin").retrieve().body(String::class.java))
     }
 
@@ -96,12 +96,12 @@ class KeycloakClaimNameTest : ApiTestSupport() {
 
         val user = keycloakGet("/users?exact=true&email=root@lika.test")[0]
         assertFalse(user["attributes"][CLAIM].isNull)
-        assertTrue(keycloakGet("/users/profile")["attributes"].any { it["name"].asText() == CLAIM })
+        assertTrue(keycloakGet("/users/profile")["attributes"].any { it["name"].asString() == CLAIM })
 
-        val client = keycloakGet("/clients?clientId=lika")[0]["id"].asText()
-        val mappers = keycloakGet("/clients/$client/protocol-mappers/models").filter { it["name"].asText() == "lika rights" }
+        val client = keycloakGet("/clients?clientId=lika")[0]["id"].asString()
+        val mappers = keycloakGet("/clients/$client/protocol-mappers/models").filter { it["name"].asString() == "lika rights" }
         assertEquals(1, mappers.size, "the existing mapper is updated, not duplicated")
-        assertEquals(CLAIM, mappers[0]["config"]["claim.name"].asText())
-        assertEquals(CLAIM, mappers[0]["config"]["user.attribute"].asText())
+        assertEquals(CLAIM, mappers[0]["config"]["claim.name"].asString())
+        assertEquals(CLAIM, mappers[0]["config"]["user.attribute"].asString())
     }
 }

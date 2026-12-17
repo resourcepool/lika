@@ -1,7 +1,7 @@
 package li.lika.client.http.exceptions
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ObjectNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import li.lika.common.exceptions.MessageAndErrorCodeException
 import li.lika.common.exceptions.MessageAndErrorCodeResponse
 import li.lika.common.exceptions.res
@@ -24,7 +24,7 @@ class FrogLinkClientErrorHandler(private val mapper: ObjectMapper) {
         if (tree.isObject) {
             tree as ObjectNode
             if (tree.has("errorCode")) {
-                return MessageAndErrorCodeException.parse(t.statusCode.value(), tree.get("errorCode").asText())
+                return MessageAndErrorCodeException.parse(t.statusCode.value(), tree.get("errorCode").asString())
             }
         }
         return IllegalStateException(t.message)

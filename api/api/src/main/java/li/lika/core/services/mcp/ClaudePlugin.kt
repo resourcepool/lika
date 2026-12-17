@@ -1,6 +1,6 @@
 package li.lika.core.services.mcp
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import li.lika.common.security.LikaPrincipal
 import li.lika.core.props.McpProperties
 import org.springframework.beans.factory.ObjectProvider

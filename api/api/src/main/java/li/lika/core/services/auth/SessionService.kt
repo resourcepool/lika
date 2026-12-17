@@ -6,7 +6,7 @@ import li.lika.common.persistence.UserTokenDao
 import li.lika.common.security.LikaPrincipal
 import li.lika.core.props.AuthProperties
 import li.lika.core.props.McpProperties
-import mu.KotlinLogging
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.security.MessageDigest
 import java.time.Duration
@@ -31,7 +31,7 @@ class SessionService(
     private val mcp: McpProperties,
     private val keys: ApiKeyService
 ) {
-    private val logger = KotlinLogging.logger {}
+    private val logger = LoggerFactory.getLogger(javaClass)
     private val failures = ConcurrentHashMap<String, Pair<Int, Instant>>()
 
     @Volatile

@@ -1,6 +1,6 @@
 package li.lika.core.services.auth
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyFactory
@@ -29,8 +29,8 @@ data class ServiceAccountKey(val email: String, val key: RSAPrivateKey, val toke
             }
             val node = runCatching { mapper.readTree(json) }.getOrNull()
                 ?: throw IllegalStateException("LIKA_FIREBASE_SERVICE_ACCOUNT is not a valid key: set it to $FORMATS")
-            val email = node.path("client_email").asText()
-            val pem = node.path("private_key").asText()
+            val email = node.path("client_email").asString()
+            val pem = node.path("private_key").asString()
             check(email.isNotBlank() && pem.isNotBlank()) { "LIKA_FIREBASE_SERVICE_ACCOUNT has no client_email or private_key: is it a service account key?" }
             val der = Base64.getDecoder().decode(pem.replace(Regex("-----[A-Z ]+-----|\\s"), ""))
             val key = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(der)) as RSAPrivateKey
