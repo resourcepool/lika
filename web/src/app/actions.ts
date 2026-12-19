@@ -1,9 +1,10 @@
 "use server"
 
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { PASSWORD_MIN_LENGTH, authConfig, needsRenewal, renewSession } from "@/lib/auth"
-import { clearSession, getSession, saveSession, sessionFromTokens, type Session } from "@/lib/session"
+import { clearSession, encryptPayload, getSession, saveSession, sessionFromTokens, type Session } from "@/lib/session"
+import { SSO_COOKIE, authorizationUrl, newAttempt, publicOrigin, ssoCookieOptions, type SsoAttempt } from "@/lib/sso"
 import { likaJson, type ApiFailure } from "@/lib/lika-api"
 import { isSecureRequest } from "@/lib/session-cookie"
 import type { AuthTokens } from "@/lib/types"
@@ -101,6 +102,30 @@ export async function setup(_: FormState, formData: FormData): Promise<FormState
     return unreachable(e)
   }
   return openOrSignIn(tokens, "/admin/domains")
+}
+
+/**
+ * Joins with the account of the identity provider (e.g. Google) instead of a password: the browser goes to the
+ * provider, and the callback hands the invitation or the setup token to the API with the code.
+ */
+async function joinWithSso(joining: Pick<SsoAttempt, "invitation" | "setupToken" | "name" | "back">, next: string): Promise<FormState> {
+  const config = await authConfig()
+  if (!config?.sso) return { error: "Single sign-on is not configured." }
+  const h = await headers()
+  // A server action is posted by the page: its Origin is the one the browser sees
+  const attempt = newAttempt(h.get("origin") ?? publicOrigin(h, `http://${h.get("host")}`), next, joining)
+  ;(await cookies()).set(SSO_COOKIE, await encryptPayload(attempt), ssoCookieOptions(isSecureRequest(h)))
+  redirect(await authorizationUrl(config.sso, attempt))
+}
+
+export async function setupWithSso(_: FormState, formData: FormData): Promise<FormState> {
+  const setupToken = field(formData, "setupToken")
+  if (!setupToken) return { error: "Enter the setup token." }
+  return joinWithSso({ setupToken, name: field(formData, "name"), back: "/setup" }, "/admin/domains")
+}
+
+export async function acceptInvitationWithSso(token: string): Promise<FormState> {
+  return joinWithSso({ invitation: token, back: `/invite/${encodeURIComponent(token)}` }, "/links")
 }
 
 export async function acceptInvitation(token: string, _: FormState, formData: FormData): Promise<FormState> {

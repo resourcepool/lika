@@ -7,18 +7,10 @@ import { getSession } from "@/lib/session"
 import { AuthShell } from "@/components/app/auth-shell"
 import { AuthForm } from "@/components/app/auth-form"
 import { SsoButton } from "@/components/app/sso-button"
+import { signInError } from "@/lib/sso"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 export const metadata: Metadata = { title: "Sign in" }
-
-const ERRORS: Record<string, string> = {
-  "not-invited": "This account has no access to Lika. Ask an admin for an invitation.",
-  "user-disabled": "Your access to Lika was disabled. Ask an admin.",
-  "sso-cancelled": "Sign-in was cancelled.",
-  "sso-expired": "Sign-in took too long. Try again.",
-  "sso-unavailable": "Single sign-on is not configured.",
-  "api-unreachable": "The Lika API is unreachable.",
-}
 
 const NOTICES: Record<string, string> = {
   expired: "Your session has ended. Sign in again.",
@@ -38,7 +30,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   }
   const target = typeof next === "string" ? next : "/links"
   const notice = expired === "1" ? NOTICES.expired : reset === "1" ? NOTICES.reset : joined === "1" ? NOTICES.joined : undefined
-  const errorMessage = typeof error === "string" ? (ERRORS[error] ?? "Sign-in failed. Try again.") : undefined
+  const errorMessage = signInError(error)
   return (
     <AuthShell
       title="Sign in to Lika"

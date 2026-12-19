@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { authorizationUrl, codeChallenge, publicOrigin, randomToken } from "@/lib/sso"
+import { authorizationUrl, codeChallenge, newAttempt, publicOrigin, randomToken, signInError } from "@/lib/sso"
 
 const sso = { label: "Keycloak", authorizationEndpoint: "https://sso.test/realms/lika/protocol/openid-connect/auth", clientId: "lika", scope: "openid email", params: { prompt: "login" } }
 
@@ -26,6 +26,19 @@ describe("single sign-on", () => {
   it("generates url-safe random tokens", () => {
     expect(randomToken()).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(randomToken()).not.toBe(randomToken())
+  })
+
+  it("carries the invitation or the setup token of a user joining with the provider", () => {
+    const attempt = newAttempt("https://lika.test", "/links", { invitation: "inv", back: "/invite/inv" })
+    expect(attempt).toMatchObject({ redirectUri: "https://lika.test/auth/callback", next: "/links", invitation: "inv", back: "/invite/inv" })
+    expect(attempt.state).not.toBe(newAttempt("https://lika.test", "/links").state)
+    expect(newAttempt("https://lika.test", "/links").setupToken).toBeUndefined()
+  })
+
+  it("explains the errors of single sign-on", () => {
+    expect(signInError("invitation-email-mismatch")).toMatch(/another email/)
+    expect(signInError("whatever")).toBe("Sign-in failed. Try again.")
+    expect(signInError(undefined)).toBeUndefined()
   })
 
   it("uses the origin of the browser behind a reverse proxy", () => {

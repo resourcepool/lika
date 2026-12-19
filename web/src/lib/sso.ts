@@ -5,7 +5,29 @@ export const SSO_COOKIE = "lika_sso"
 export const SSO_COOKIE_MAX_AGE = 10 * 60
 export const CALLBACK_PATH = "/auth/callback"
 
-export type SsoAttempt = { state: string; verifier: string; redirectUri: string; next: string }
+/**
+ * A sign-in in progress. With [invitation] or [setupToken], the account joins Lika through it instead of a password;
+ * failures send the user back to [back].
+ */
+export type SsoAttempt = {
+  state: string
+  verifier: string
+  redirectUri: string
+  next: string
+  invitation?: string
+  setupToken?: string
+  name?: string
+  back?: string
+}
+
+export function newAttempt(origin: string, next: string, joining: Pick<SsoAttempt, "invitation" | "setupToken" | "name" | "back"> = {}): SsoAttempt {
+  return { state: randomToken(), verifier: randomToken(48), redirectUri: origin + CALLBACK_PATH, next, ...joining }
+}
+
+/** Lax: the provider sends the browser back with a top-level GET */
+export function ssoCookieOptions(secure: boolean) {
+  return { httpOnly: true, sameSite: "lax" as const, secure, path: "/auth", maxAge: SSO_COOKIE_MAX_AGE }
+}
 
 function base64url(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
@@ -44,4 +66,23 @@ export function publicOrigin(headers: Headers, requestUrl: string): string {
   const host = headers.get("x-forwarded-host")?.split(",")[0]?.trim() ?? headers.get("host") ?? url.host
   const proto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? url.protocol.replace(":", "")
   return `${proto}://${host}`
+}
+
+const ERRORS: Record<string, string> = {
+  "not-invited": "This account has no access to Lika. Ask an admin for an invitation.",
+  "user-disabled": "Your access to Lika was disabled. Ask an admin.",
+  "sso-cancelled": "Sign-in was cancelled.",
+  "sso-expired": "Sign-in took too long. Try again.",
+  "sso-unavailable": "Single sign-on is not configured.",
+  "api-unreachable": "The Lika API is unreachable.",
+  "invitation-email-mismatch": "This invitation is for another email. Sign in with the account of the invited email.",
+  "email-not-verified": "The identity provider has not verified the email of this account.",
+  "invalid-setup-token": "Invalid setup token: copy it from the API logs.",
+  "setup-done": "Lika already has an admin. Sign in instead.",
+  "invalid-link": "This invitation link was already used, replaced by a newer one, or has expired.",
+}
+
+/** Message of an error code the callback of single sign-on redirects with (`?error=`) */
+export function signInError(code: string | string[] | undefined): string | undefined {
+  return typeof code === "string" ? (ERRORS[code] ?? "Sign-in failed. Try again.") : undefined
 }

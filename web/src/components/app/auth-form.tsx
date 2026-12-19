@@ -1,7 +1,7 @@
 "use client"
 
 import { useActionState } from "react"
-import { Loader2 } from "lucide-react"
+import { Loader2, LogIn } from "lucide-react"
 import type { FormState } from "@/app/actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,10 @@ type Field = {
   hint?: string
 }
 
+async function noAlternative(state: FormState): Promise<FormState> {
+  return state
+}
+
 /**
  * Form posting to a server action, for the pages shown before signing in and the profile.
  */
@@ -29,6 +33,7 @@ export function AuthForm({
   hidden,
   notice,
   success,
+  alternative,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>
   fields: Field[]
@@ -38,8 +43,13 @@ export function AuthForm({
   notice?: string
   /** Replaces the form once the action is done */
   success?: React.ReactNode
+  /** Second way to submit, below the first, e.g. with single sign-on: the fields are not checked by the browser */
+  alternative?: { label: string; action: (state: FormState, formData: FormData) => Promise<FormState> }
 }) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {})
+  const [submitted, formAction, submitting] = useActionState<FormState, FormData>(action, {})
+  const [other, otherAction, otherPending] = useActionState<FormState, FormData>(alternative?.action ?? noAlternative, {})
+  const pending = submitting || otherPending
+  const state = other.error ? other : submitted
   if (state.done && success) {
     return <>{success}</>
   }
@@ -79,6 +89,19 @@ export function AuthForm({
         {pending && <Loader2 className="animate-spin" />}
         {submitLabel}
       </Button>
+      {alternative && (
+        <>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button type="submit" variant="outline" className="w-full" formAction={otherAction} formNoValidate disabled={pending}>
+            {otherPending ? <Loader2 className="animate-spin" /> : <LogIn />}
+            {alternative.label}
+          </Button>
+        </>
+      )}
     </form>
   )
 }

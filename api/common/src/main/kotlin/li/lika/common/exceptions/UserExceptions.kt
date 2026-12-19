@@ -92,6 +92,14 @@ class UserNotInvitedException : MessageAndErrorCodeException(403, ERROR_CODE, "T
     }
 }
 
+/** Single sign-on cannot accept an invitation or create the first admin with this account */
+class SsoAccountException(message: String, errorCode: String) : MessageAndErrorCodeException(403, errorCode, message) {
+    companion object {
+        fun emailNotVerified() = SsoAccountException("The identity provider did not verify the email of this account", "email-not-verified")
+        fun otherEmail(invited: String) = SsoAccountException("This invitation is for $invited: sign in with the account of this email", "invitation-email-mismatch")
+    }
+}
+
 /** The identity provider refused or failed a request */
 class IdentityProviderException(message: String, reason: Throwable? = null) : MessageAndErrorCodeException(502, ERROR_CODE, message, reason) {
     companion object {

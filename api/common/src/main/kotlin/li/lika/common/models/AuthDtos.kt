@@ -48,8 +48,20 @@ data class AuthConfig(
     val passwordReset: PasswordReset = PasswordReset.ADMIN
 )
 
-/** Authorization code of the identity provider, to exchange for a session */
-data class SsoTokenRequest(var code: String = "", var codeVerifier: String = "", var redirectUri: String = "")
+/**
+ * Authorization code of the identity provider, to exchange for a session.
+ * With [invitationToken], the account accepts this invitation (same verified email); with [setupToken], it becomes
+ * the first admin. Instead of choosing a password.
+ */
+data class SsoTokenRequest(
+    var code: String = "",
+    var codeVerifier: String = "",
+    var redirectUri: String = "",
+    var invitationToken: String? = null,
+    var setupToken: String? = null,
+    /** Name of the user, for the setup and invitations; the account's name otherwise */
+    var name: String? = null
+)
 
 /** [password] may be empty when the identity provider already has an account for [email] */
 data class SetupRequest(var setupToken: String = "", var email: String = "", var name: String = "", var password: String = "")

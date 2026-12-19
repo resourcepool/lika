@@ -149,12 +149,16 @@ With Google sign-in behind a TLS-terminating reverse proxy, the web server must 
 1. Open the web interface: it shows the setup page. Paste the setup token (from the API logs, or `LIKA_SETUP_TOKEN`), type your name and email.
 2. If the Firebase project has an account with that email, it is linked: no password is asked; sign in with it. Otherwise type a password of at least 10 characters: Lika creates the account and signs you in.
 
+With Google sign-in, **Continue with Google** instead uses only the setup token and your name: the Google account you choose becomes the admin, with its email, and no password is set in Lika.
+
 ## 7. Invite users
 
 **Users › Invite** works as with local accounts. The invitation page:
 
 - for someone who already has a Firebase account with that email: just accepts; they then sign in with it (password or Google);
 - for anyone else: asks for a password, creates the account, and signs them in.
+
+With Google sign-in, the invitation page also offers **Continue with Google**, instead of a password: the Google account must have the invited email, otherwise the invitation is refused (*This invitation is for another email*) and stays pending.
 
 Someone invited who clicks **Sign in with Google** directly, without opening the invitation, is linked as well.
 

@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams
   const attempt = (await decryptPayload(request.cookies.get(SSO_COOKIE)?.value)) as SsoAttempt | null
   const fail = (error: string) => {
-    const response = NextResponse.redirect(new URL(`/signin?error=${encodeURIComponent(error)}`, request.url))
+    // Back to the invitation or the setup when joining through them
+    const back = attempt?.back?.startsWith("/") && !attempt.back.startsWith("//") ? attempt.back : "/signin"
+    const response = NextResponse.redirect(new URL(`${back}?error=${encodeURIComponent(error)}`, request.url))
     response.cookies.delete({ name: SSO_COOKIE, path: "/auth" })
     return response
   }
@@ -28,7 +30,16 @@ export async function GET(request: NextRequest) {
 
   let result
   try {
-    result = await likaJson<AuthTokens>("/api/auth/sso/token", { body: { code, codeVerifier: attempt.verifier, redirectUri: attempt.redirectUri } })
+    result = await likaJson<AuthTokens>("/api/auth/sso/token", {
+      body: {
+        code,
+        codeVerifier: attempt.verifier,
+        redirectUri: attempt.redirectUri,
+        invitationToken: attempt.invitation,
+        setupToken: attempt.setupToken,
+        name: attempt.name,
+      },
+    })
   } catch (e) {
     console.error("Single sign-on failed", e)
     return fail("api-unreachable")

@@ -84,26 +84,33 @@ class SessionService(
      * @return the session of the new admin, or null when they must now sign in with the identity provider
      */
     fun setup(req: SetupRequest): AuthTokens? {
+        checkSetupToken(req.setupToken)
+        val email = UserService.normalizeEmail(req.email)
+        val tokens = activate(firstAdmin(email, req.name), req.password.takeIf { it.isNotEmpty() })
+        setupToken = null
+        logger.info("First admin {} created", email)
+        return tokens
+    }
+
+    private fun checkSetupToken(given: String) {
         if (users.hasActiveAdmin()) {
             throw SetupException.alreadyDone()
         }
         val expected = setupToken ?: throw SetupException.alreadyDone()
-        if (!MessageDigest.isEqual(expected.toByteArray(), req.setupToken.trim().toByteArray())) {
+        if (!MessageDigest.isEqual(expected.toByteArray(), given.trim().toByteArray())) {
             throw SetupException.invalidToken()
         }
-        val email = UserService.normalizeEmail(req.email)
+    }
+
+    private fun firstAdmin(email: String, name: String): User {
         val existing = users.findByEmail(email)
-        val admin = (existing ?: User(UUID.randomUUID().toString(), email, "", UserStatus.ACTIVE)).copy(
-            name = UserService.normalizeName(req.name, email),
+        return (existing ?: User(UUID.randomUUID().toString(), email, "", UserStatus.ACTIVE)).copy(
+            name = UserService.normalizeName(name, email),
             status = UserStatus.ACTIVE,
             admin = true,
             domains = emptyMap(),
             version = (existing?.version ?: 0) + 1
         )
-        val tokens = activate(admin, req.password.takeIf { it.isNotEmpty() })
-        setupToken = null
-        logger.info("First admin {} created", email)
-        return tokens
     }
 
     // --- Sign-in
@@ -134,10 +141,41 @@ class SessionService(
         return openLocal(user)
     }
 
-    /** Single sign-on: exchanges the authorization code the web app received */
+    /**
+     * Single sign-on: exchanges the authorization code the web app received. With an invitation or the setup token,
+     * the account of the provider joins Lika through it, instead of a password chosen in Lika.
+     */
     fun exchangeCode(req: SsoTokenRequest): AuthTokens {
         require(req.code.isNotBlank() && req.codeVerifier.isNotBlank() && req.redirectUri.isNotBlank()) { "code, codeVerifier and redirectUri are required" }
-        return open(provider.exchangeCode(req.code, req.codeVerifier, req.redirectUri))
+        val invitationToken = req.invitationToken?.takeIf { it.isNotBlank() }
+        val setup = req.setupToken?.takeIf { it.isNotBlank() }
+        // Checked before the code is spent: it can only be exchanged once
+        val invitation = invitationToken?.let { pendingInvitation(it) }
+        setup?.let { checkSetupToken(it) }
+        val session = provider.exchangeCode(req.code, req.codeVerifier, req.redirectUri)
+        when {
+            invitation != null -> joinWithAccount(invitation.first, invitation.second, session.verified, req.name)
+            setup != null -> setupWithAccount(session.verified, req.name)
+        }
+        return open(session)
+    }
+
+    private fun verifiedEmail(verified: VerifiedToken): String =
+        verified.email?.takeIf { verified.emailVerified }?.let { UserService.normalizeEmail(it) } ?: throw SsoAccountException.emailNotVerified()
+
+    private fun joinWithAccount(token: UserToken, user: User, verified: VerifiedToken, name: String?) {
+        if (verifiedEmail(verified) != user.email) throw SsoAccountException.otherEmail(user.email)
+        val chosen = name?.trim()?.takeIf { it.isNotEmpty() } ?: user.name.ifBlank { verified.name.orEmpty() }
+        users.save(user.copy(name = UserService.normalizeName(chosen, user.email), status = UserStatus.ACTIVE, externalId = verified.subject))
+        tokenDao.deleteOne(token.id)
+        logger.info("{} accepted their invitation with their {} account", user.email, provider.type.name.lowercase())
+    }
+
+    private fun setupWithAccount(verified: VerifiedToken, name: String?) {
+        val email = verifiedEmail(verified)
+        users.save(firstAdmin(email, name?.takeIf { it.isNotBlank() } ?: verified.name.orEmpty()).copy(externalId = verified.subject))
+        setupToken = null
+        logger.info("First admin {} created with their {} account", email, provider.type.name.lowercase())
     }
 
     fun refresh(req: RefreshRequest): AuthTokens {
@@ -229,10 +267,7 @@ class SessionService(
      * @return the session of the user, or null when they must now sign in with the identity provider
      */
     fun acceptInvitation(secret: String, req: AcceptInvitationRequest): AuthTokens? {
-        val (token, user) = users.findToken(UserTokenType.INVITATION, secret)
-        if (user.status != UserStatus.INVITED) {
-            throw InvalidLinkTokenException()
-        }
+        val (token, user) = pendingInvitation(secret)
         val name = req.name?.trim()?.takeIf { it.isNotEmpty() } ?: user.name
         val tokens = activate(user.copy(name = name, status = UserStatus.ACTIVE), req.password.takeIf { it.isNotEmpty() })
         tokenDao.deleteOne(token.id)
@@ -257,6 +292,14 @@ class SessionService(
         val externalId = provider.createAccount(user, password)
         users.save(user.copy(externalId = externalId))
         return if (provider.passwordSignIn) open(provider.login(user.email, password)) else null
+    }
+
+    private fun pendingInvitation(secret: String): Pair<UserToken, User> {
+        val (token, user) = users.findToken(UserTokenType.INVITATION, secret)
+        if (user.status != UserStatus.INVITED) {
+            throw InvalidLinkTokenException()
+        }
+        return token to user
     }
 
     // --- Passwords

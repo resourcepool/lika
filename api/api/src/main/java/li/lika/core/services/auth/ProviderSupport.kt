@@ -71,7 +71,7 @@ open class ProviderSupport(protected val mapper: ObjectMapper, private val provi
         }
         val authTime = (jwt.claims["auth_time"] as? Number)?.toLong()?.let { Instant.ofEpochSecond(it) } ?: jwt.claims["auth_time"] as? Instant
         return VerifiedToken(requireNotNull(jwt.subject) { "Token without subject" }, claims, jwt.getClaimAsString("email")?.lowercase(), jwt.getClaim<Any>("email_verified") == true, authTime,
-            jwt.getClaimAsString("sid"))
+            jwt.getClaimAsString("sid"), jwt.getClaimAsString("name"))
     }
 
     protected fun claimsJson(user: li.lika.common.models.User): String = mapper.writeValueAsString(IdentityProvider.toClaimMap(user.claims()))

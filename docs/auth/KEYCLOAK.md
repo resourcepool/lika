@@ -154,12 +154,14 @@ If Keycloak is not reachable yet, the API starts anyway (`Keycloak is not ready 
 2. If the realm has an account with that email, it is linked: no password is asked, sign in with that account. Otherwise, type a password of at least 10 characters (and compliant with the realm's password policy): Lika creates the account in the realm.
 3. Click **Sign in with *label***, and sign in on the Keycloak page.
 
+**Continue with *label*** instead uses only the setup token and your name: the account you sign in with on the Keycloak page (possibly through Google or another identity provider of the realm) becomes the admin, provided its email is verified.
+
 ## 7. Invite users
 
 **Users › Invite** works as with local accounts. The invitation page then:
 
 - for someone who already has an account in the realm, possibly through LDAP or another identity provider: just accepts, then sends them to Keycloak to sign in;
-- for anyone else: asks for a password, creates their account in the realm, then sends them to Keycloak.
+- for anyone else: asks for a password, creates their account in the realm, then sends them to Keycloak. Or, with **Continue with *label***, no password: they sign in on the Keycloak page, e.g. with Google when the realm brokers it, with an account of the invited email (verified); another email is refused and the invitation stays pending.
 
 Someone invited who signs in with Keycloak directly, without opening the invitation, is linked as well, provided their email is verified in Keycloak.
 

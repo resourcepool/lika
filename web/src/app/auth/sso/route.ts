@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { authConfig } from "@/lib/auth"
 import { encryptPayload } from "@/lib/session"
 import { isSecureRequest } from "@/lib/session-cookie"
-import { CALLBACK_PATH, SSO_COOKIE, SSO_COOKIE_MAX_AGE, authorizationUrl, publicOrigin, randomToken, type SsoAttempt } from "@/lib/sso"
+import { SSO_COOKIE, authorizationUrl, newAttempt, publicOrigin, ssoCookieOptions } from "@/lib/sso"
 
 /** Same-site path only, to avoid open redirects */
 function safeNext(value: string | null): string {
@@ -18,20 +18,8 @@ export async function GET(request: NextRequest) {
   if (!config?.sso) {
     return NextResponse.redirect(new URL("/signin?error=sso-unavailable", request.url))
   }
-  const attempt: SsoAttempt = {
-    state: randomToken(),
-    verifier: randomToken(48),
-    redirectUri: publicOrigin(request.headers, request.url) + CALLBACK_PATH,
-    next: safeNext(request.nextUrl.searchParams.get("next")),
-  }
+  const attempt = newAttempt(publicOrigin(request.headers, request.url), safeNext(request.nextUrl.searchParams.get("next")))
   const response = NextResponse.redirect(await authorizationUrl(config.sso, attempt))
-  response.cookies.set(SSO_COOKIE, await encryptPayload(attempt), {
-    httpOnly: true,
-    // Lax: the provider sends the browser back with a top-level GET
-    sameSite: "lax",
-    secure: isSecureRequest(request.headers, request.nextUrl.protocol),
-    path: "/auth",
-    maxAge: SSO_COOKIE_MAX_AGE,
-  })
+  response.cookies.set(SSO_COOKIE, await encryptPayload(attempt), ssoCookieOptions(isSecureRequest(request.headers, request.nextUrl.protocol)))
   return response
 }

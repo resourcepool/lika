@@ -1,13 +1,16 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { setup } from "@/app/actions"
+import { setup, setupWithSso } from "@/app/actions"
 import { PASSWORD_MIN_LENGTH, authConfig } from "@/lib/auth"
 import { AuthShell } from "@/components/app/auth-shell"
 import { AuthForm } from "@/components/app/auth-form"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { signInError } from "@/lib/sso"
 
 export const metadata: Metadata = { title: "Set up Lika" }
 
-export default async function SetupPage() {
+export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
+  const errorMessage = signInError((await searchParams).error)
   const config = await authConfig()
   if (config && !config.setupRequired) {
     redirect("/signin")
@@ -24,8 +27,14 @@ export default async function SetupPage() {
         </>
       }
     >
+      {errorMessage && (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      )}
       <AuthForm
         action={setup}
+        alternative={config?.sso ? { label: `Continue with ${config.sso.label}`, action: setupWithSso } : undefined}
         fields={[
           { name: "setupToken", label: "Setup token", autoComplete: "off" },
           { name: "name", label: "Your name", autoComplete: "name", required: false },
@@ -44,6 +53,9 @@ export default async function SetupPage() {
         ]}
         submitLabel="Create admin account"
       />
+      {config?.sso && (
+        <p className="text-xs text-muted-foreground">With {config.sso.label}, only the setup token and your name are used: your account there becomes the admin, without a password in Lika.</p>
+      )}
     </AuthShell>
   )
 }

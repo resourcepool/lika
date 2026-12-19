@@ -75,6 +75,52 @@ test("an existing Keycloak user joins through their invitation", async ({ page }
   await expect(page.getByRole("option", { name: domain.host })).toBeVisible()
 })
 
+async function createKeycloakUser(email: string, password: string) {
+  const response = await fetch(`${KEYCLOAK}/admin/realms/lika/users`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await keycloakAdminToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ username: email, email, emailVerified: true, enabled: true, firstName: "K", lastName: "C", credentials: [{ type: "password", value: password, temporary: false }] }),
+  })
+  expect(response.status).toBe(201)
+}
+
+async function keycloakForm(page: Page, email: string, password: string) {
+  await expect(page).toHaveURL(new RegExp(`^${KEYCLOAK}/realms/lika/`))
+  await page.locator("#username").fill(email)
+  await page.locator("#password").fill(password)
+  await page.locator("#kc-login").click()
+}
+
+test("an invited user joins with their account at the provider instead of a password", async ({ page }) => {
+  const domain = await createDomain()
+  const email = `${unique("joiner")}@e2e.test`
+  const invitation = await apiCall<{ link: string }>("/api/users/invitations", { method: "POST", body: { email, name: "Joiner", domains: { [domain.id]: "viewer" } } })
+  await page.goto(new URL(invitation.link).pathname)
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible()
+  // e.g. created by Google sign-in at Keycloak, once the invitation was received
+  await createKeycloakUser(email, "joiner password 1")
+  await page.getByRole("button", { name: "Continue with Keycloak" }).click()
+  await keycloakForm(page, email, "joiner password 1")
+  await expect(page).toHaveURL(/\/links/)
+  await page.getByRole("combobox", { name: "Domain" }).click()
+  await expect(page.getByRole("option", { name: domain.host })).toBeVisible()
+})
+
+test("an invitation cannot be accepted with the account of another email", async ({ page }) => {
+  const domain = await createDomain()
+  const invitation = await apiCall<{ link: string }>("/api/users/invitations", { method: "POST", body: { email: `${unique("invited")}@e2e.test`, domains: { [domain.id]: "viewer" } } })
+  const other = `${unique("other")}@e2e.test`
+  await createKeycloakUser(other, "other password 12")
+  const path = new URL(invitation.link).pathname
+  await page.goto(path)
+  await page.getByRole("button", { name: "Continue with Keycloak" }).click()
+  await keycloakForm(page, other, "other password 12")
+  await expect(page).toHaveURL(new RegExp(`${path}\\?error=invitation-email-mismatch`))
+  await expect(page.getByText("This invitation is for another email")).toBeVisible()
+  // Still pending: it can be accepted
+  await expect(page.getByRole("button", { name: "Continue with Keycloak" })).toBeVisible()
+})
+
 test("a Keycloak user without invitation is turned away", async ({ page }) => {
   const email = `${unique("stranger")}@e2e.test`
   const response = await fetch(`${KEYCLOAK}/admin/realms/lika/users`, {

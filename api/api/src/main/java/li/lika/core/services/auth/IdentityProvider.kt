@@ -28,7 +28,9 @@ data class VerifiedToken(
     /** When the user signed in, kept across token renewals */
     val authTime: Instant? = null,
     /** Session at the provider (sid), kept across token renewals */
-    val sessionId: String? = null
+    val sessionId: String? = null,
+    /** Display name of the account, if the provider gives one */
+    val name: String? = null
 )
 
 /** Tokens of a session opened with an external identity provider */
