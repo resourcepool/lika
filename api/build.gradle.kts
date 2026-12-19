@@ -19,7 +19,7 @@ tasks.getByName<Jar>("jar") {
 
 allprojects {
     group = "li.lika"
-    version = "0.20.0-SNAPSHOT"
+    version = "0.19.1"
     apply(plugin = "java")
     apply(plugin = "kotlin")
     apply(plugin = "io.spring.dependency-management")
