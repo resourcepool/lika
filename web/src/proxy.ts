@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { SESSION_COOKIE, SESSION_MAX_AGE, isSecureRequest } from "@/lib/session-cookie"
+import { publicUrl } from "@/lib/sso"
 
 /** Pages reachable without a session: signing in, and the links sent by email */
 const PUBLIC_PATHS = ["/signin", "/setup", "/forgot-password"]
@@ -22,7 +23,7 @@ export function proxy(request: NextRequest) {
     if (isPublicPath(pathname)) {
       return NextResponse.next()
     }
-    const signIn = new URL("/signin", request.url)
+    const signIn = publicUrl("/signin", request.headers, request.url)
     if (pathname !== "/") {
       signIn.searchParams.set("next", pathname + search)
     }

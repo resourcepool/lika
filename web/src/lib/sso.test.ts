@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { authorizationUrl, codeChallenge, newAttempt, publicOrigin, randomToken, signInError } from "@/lib/sso"
+import { authorizationUrl, codeChallenge, newAttempt, publicOrigin, publicUrl, randomToken, signInError } from "@/lib/sso"
 
 const sso = { label: "Keycloak", authorizationEndpoint: "https://sso.test/realms/lika/protocol/openid-connect/auth", clientId: "lika", scope: "openid email", params: { prompt: "login" } }
 
@@ -44,5 +44,11 @@ describe("single sign-on", () => {
   it("uses the origin of the browser behind a reverse proxy", () => {
     expect(publicOrigin(new Headers({ "x-forwarded-host": "lika.example.com", "x-forwarded-proto": "https" }), "http://web:80/auth/sso")).toBe("https://lika.example.com")
     expect(publicOrigin(new Headers({ host: "localhost:3001" }), "http://localhost:3001/auth/sso")).toBe("http://localhost:3001")
+  })
+
+  it("redirects to the public host, not to the address the server listens on", () => {
+    const behindProxy = new Headers({ host: "admin.example.com", "x-forwarded-proto": "https" })
+    expect(publicUrl("/admin/domains", behindProxy, "http://0.0.0.0:80/auth/callback?code=c").toString()).toBe("https://admin.example.com/admin/domains")
+    expect(publicUrl("/setup?error=x", new Headers(), "http://localhost:3000/auth/callback").toString()).toBe("http://localhost:3000/setup?error=x")
   })
 })

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { likaJson } from "@/lib/lika-api"
 import { decryptPayload, encryptSession, sessionFromTokens } from "@/lib/session"
 import { SESSION_COOKIE, SESSION_MAX_AGE, isSecureRequest } from "@/lib/session-cookie"
-import { SSO_COOKIE, type SsoAttempt } from "@/lib/sso"
+import { SSO_COOKIE, publicUrl, type SsoAttempt } from "@/lib/sso"
 import type { AuthTokens } from "@/lib/types"
 
 /**
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const fail = (error: string) => {
     // Back to the invitation or the setup when joining through them
     const back = attempt?.back?.startsWith("/") && !attempt.back.startsWith("//") ? attempt.back : "/signin"
-    const response = NextResponse.redirect(new URL(`${back}?error=${encodeURIComponent(error)}`, request.url))
+    const response = NextResponse.redirect(publicUrl(`${back}?error=${encodeURIComponent(error)}`, request.headers, request.url))
     response.cookies.delete({ name: SSO_COOKIE, path: "/auth" })
     return response
   }
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     return fail(result.errorCode ?? "sso-failed")
   }
 
-  const response = NextResponse.redirect(new URL(attempt.next, request.url))
+  const response = NextResponse.redirect(publicUrl(attempt.next, request.headers, request.url))
   response.cookies.delete({ name: SSO_COOKIE, path: "/auth" })
   response.cookies.set(SESSION_COOKIE, await encryptSession(sessionFromTokens(result.data)), {
     httpOnly: true,

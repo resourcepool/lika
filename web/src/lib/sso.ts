@@ -68,6 +68,14 @@ export function publicOrigin(headers: Headers, requestUrl: string): string {
   return `${proto}://${host}`
 }
 
+/**
+ * Absolute URL of a path of this server, for redirects. Never from the request URL alone: behind a reverse proxy,
+ * it is the address the server listens on (e.g. http://0.0.0.0:80).
+ */
+export function publicUrl(path: string, headers: Headers, requestUrl: string): URL {
+  return new URL(path, publicOrigin(headers, requestUrl))
+}
+
 const ERRORS: Record<string, string> = {
   "not-invited": "This account has no access to Lika. Ask an admin for an invitation.",
   "user-disabled": "Your access to Lika was disabled. Ask an admin.",

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { authConfig } from "@/lib/auth"
 import { encryptPayload } from "@/lib/session"
 import { isSecureRequest } from "@/lib/session-cookie"
-import { SSO_COOKIE, authorizationUrl, newAttempt, publicOrigin, ssoCookieOptions } from "@/lib/sso"
+import { SSO_COOKIE, authorizationUrl, newAttempt, publicOrigin, publicUrl, ssoCookieOptions } from "@/lib/sso"
 
 /** Same-site path only, to avoid open redirects */
 function safeNext(value: string | null): string {
@@ -16,7 +16,7 @@ function safeNext(value: string | null): string {
 export async function GET(request: NextRequest) {
   const config = await authConfig()
   if (!config?.sso) {
-    return NextResponse.redirect(new URL("/signin?error=sso-unavailable", request.url))
+    return NextResponse.redirect(publicUrl("/signin?error=sso-unavailable", request.headers, request.url))
   }
   const attempt = newAttempt(publicOrigin(request.headers, request.url), safeNext(request.nextUrl.searchParams.get("next")))
   const response = NextResponse.redirect(await authorizationUrl(config.sso, attempt))
