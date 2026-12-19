@@ -118,3 +118,19 @@ data class UnusedLinks(
     val total: Int,
     val links: List<Deeplink>
 )
+
+enum class LinkHealth {
+    /** The destination answers */
+    @JsonProperty("alive") ALIVE,
+    /** The destination is gone: unknown domain, connection refused, 404 or 410 */
+    @JsonProperty("dead") DEAD,
+    /** Could not tell: timeout, server error, blocked checker, not a web address... */
+    @JsonProperty("unknown") UNKNOWN
+}
+
+/**
+ * Whether the destination of a link still works.
+ * @param status HTTP status of the last answer, after redirects, if any
+ * @param reason in plain words, for people
+ */
+data class LinkCheck(val id: String, val targetUrl: String, val health: LinkHealth, val status: Int? = null, val reason: String)

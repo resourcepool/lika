@@ -1,12 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
-import { Info, Trash2 } from "lucide-react"
+import { Info, Loader2, SearchCheck, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { api } from "@/lib/client"
-import type { Domain, Link, LinkBatchResult, UnusedLinks } from "@/lib/types"
+import { checkOneByOne } from "@/lib/link-check"
+import { cn } from "@/lib/utils"
+import type { Domain, Link, LinkBatchResult, LinkCheck, UnusedLinks } from "@/lib/types"
 import { useSession } from "@/components/app/session-context"
 import { ConfirmDialog } from "@/components/app/confirm-dialog"
 import { EmptyState } from "@/components/app/empty-state"
@@ -34,6 +36,13 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirming, setConfirming] = useState(false)
+  // Dead link search: results by link id, and progress while it runs
+  const [checks, setChecks] = useState<Record<string, LinkCheck>>({})
+  const [progress, setProgress] = useState<{ done: number; total: number; dead: number } | null>(null)
+  const running = useRef<AbortController | null>(null)
+  const checking = progress !== null
+  // Closing the dialog stops the checks
+  useEffect(() => () => running.current?.abort(), [])
   const unused = useQuery({
     queryKey: ["links", "unused", domainId ?? "all"],
     queryFn: () => api<UnusedLinks>("/api/links/unused", { query: { domainId } }),
@@ -61,6 +70,35 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
     onError: (error) => toast.error(error.message),
   })
 
+  async function findDeadLinks() {
+    const controller = new AbortController()
+    running.current = controller
+    const ids = links.map((l) => l.id)
+    let dead = 0
+    setChecks({})
+    setProgress({ done: 0, total: ids.length, dead: 0 })
+    const results = await checkOneByOne(ids, (id, signal) => api<LinkCheck>(`/api/links/${encodeURIComponent(id)}/check`, { signal }), {
+      signal: controller.signal,
+      onResult: (result, done) => {
+        setChecks((current) => ({ ...current, [result.id]: result }))
+        if (result.health === "dead") {
+          dead++
+          const link = links.find((l) => l.id === result.id)
+          if (link && editable(link)) toggle([link.id], true)
+        }
+        setProgress({ done, total: ids.length, dead })
+      },
+    })
+    running.current = null
+    setProgress(null)
+    const found = `${plural(dead)} dead${dead ? ", selected" : ""}`
+    if (controller.signal.aborted) {
+      toast.info(`Check cancelled after ${plural(results.length)}: ${found}`)
+    } else {
+      toast.success(`${plural(results.length)} checked: ${found}`)
+    }
+  }
+
   function toggle(ids: string[], on: boolean) {
     setSelected((current) => {
       const next = new Set(current)
@@ -71,8 +109,13 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
 
   return (
     <>
-      <Dialog open onOpenChange={onOpenChange}>
-        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
+      <Dialog open onOpenChange={(open) => !checking && onOpenChange(open)}>
+        <DialogContent
+          className="flex max-h-[90vh] flex-col sm:max-w-3xl"
+          showCloseButton={!checking}
+          onEscapeKeyDown={(e) => checking && e.preventDefault()}
+          onInteractOutside={(e) => checking && e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>Clean up unused links</DialogTitle>
             <DialogDescription>Links of {scope} created over a year ago which nobody visited for a year. Select the ones to delete.</DialogDescription>
@@ -86,6 +129,42 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                 available on {format(new Date(new Date(unused.data.trackedSince).getTime() + YEAR), "PP")}.
               </AlertDescription>
             </Alert>
+          )}
+
+          {links.length > 0 && (
+            <div className="flex items-center gap-3">
+              {checking ? (
+                <>
+                  <div className="min-w-0 flex-1 space-y-1.5" role="status" aria-live="polite">
+                    <p className="text-xs text-muted-foreground">
+                      <Loader2 className="mr-1.5 inline size-3 animate-spin" />
+                      Checking {Math.min(progress.done + 1, progress.total)} of {progress.total}… {plural(progress.dead)} dead so far
+                    </p>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-muted"
+                      role="progressbar"
+                      aria-label="Dead link check"
+                      aria-valuemin={0}
+                      aria-valuemax={progress.total}
+                      aria-valuenow={progress.done}
+                    >
+                      <div className="h-full bg-brand transition-[width]" style={{ width: `${(100 * progress.done) / Math.max(progress.total, 1)}%` }} />
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => running.current?.abort()}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="flex-1 text-xs text-muted-foreground">Lika can call each destination, one at a time, and select those which no longer work.</p>
+                  <Button variant="outline" size="sm" onClick={findDeadLinks}>
+                    <SearchCheck />
+                    Find dead links
+                  </Button>
+                </>
+              )}
+            </div>
           )}
 
           <div className="min-h-0 flex-1 overflow-y-auto rounded-md border">
@@ -105,7 +184,7 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                     <th className="w-10 p-2 pl-3">
                       <Checkbox
                         aria-label="Select every unused link"
-                        disabled={deletable.length === 0}
+                        disabled={deletable.length === 0 || checking}
                         checked={chosen.length > 0 && chosen.length === deletable.length ? true : chosen.length > 0 ? "indeterminate" : false}
                         onCheckedChange={() => toggle(deletable.map((l) => l.id), chosen.length < deletable.length)}
                       />
@@ -121,7 +200,7 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                       <td className="p-2 pl-3">
                         <Checkbox
                           aria-label={`Select /${link.slug}`}
-                          disabled={!editable(link)}
+                          disabled={!editable(link) || checking}
                           title={editable(link) ? undefined : "You cannot edit the links of this domain"}
                           checked={selected.has(link.id)}
                           onCheckedChange={(on) => toggle([link.id], on === true)}
@@ -135,6 +214,7 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                         <a href={link.targetUrl} target="_blank" rel="noreferrer" className="block truncate font-mono text-xs text-muted-foreground hover:text-foreground">
                           {link.targetUrl}
                         </a>
+                        {checks[link.id] && <CheckResult check={checks[link.id]} />}
                       </td>
                       <td className="p-2 pr-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{format(new Date(link.createdDateTime), "PP")}</td>
                     </tr>
@@ -153,10 +233,10 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                   : ""}
             </p>
             <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              <Button variant="ghost" disabled={checking} onClick={() => onOpenChange(false)}>
                 Done
               </Button>
-              <Button variant="destructive" disabled={chosen.length === 0} onClick={() => setConfirming(true)}>
+              <Button variant="destructive" disabled={chosen.length === 0 || checking} onClick={() => setConfirming(true)}>
                 <Trash2 />
                 {chosen.length ? `Delete ${plural(chosen.length)}` : "Delete"}
               </Button>
@@ -174,5 +254,22 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
         onConfirm={() => remove.mutate()}
       />
     </>
+  )
+}
+
+const HEALTH = {
+  alive: { label: "Works", className: "text-emerald-600 dark:text-emerald-400" },
+  dead: { label: "Dead", className: "text-destructive" },
+  unknown: { label: "Unsure", className: "text-amber-600 dark:text-amber-400" },
+}
+
+/** What the dead link search found for a link */
+function CheckResult({ check }: { check: LinkCheck }) {
+  const health = HEALTH[check.health]
+  return (
+    <div className={cn("truncate text-xs", health.className)} title={check.reason} data-health={check.health}>
+      <span className="font-medium">{health.label}</span>
+      {check.health !== "alive" && <span className="text-muted-foreground"> · {check.reason}</span>}
+    </div>
   )
 }

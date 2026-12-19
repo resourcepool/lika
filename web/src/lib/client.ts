@@ -35,10 +35,11 @@ export function withQuery(path: string, query?: Query): string {
 
 export async function api<T = void>(
   path: string,
-  init: { method?: string; body?: unknown; query?: Query } = {},
+  init: { method?: string; body?: unknown; query?: Query; signal?: AbortSignal } = {},
 ): Promise<T> {
   const response = await fetch(withQuery(`/bff${path}`, init.query), {
     method: init.method ?? "GET",
+    signal: init.signal,
     headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })

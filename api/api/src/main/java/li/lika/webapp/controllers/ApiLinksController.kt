@@ -4,11 +4,13 @@ import li.lika.common.models.Deeplink
 import li.lika.common.models.DeeplinkCreator
 import li.lika.common.models.LinkBatchRequest
 import li.lika.common.models.LinkBatchResult
+import li.lika.common.models.LinkCheck
 import li.lika.common.models.MetadataKeyValues
 import li.lika.common.models.UnusedLinks
 import li.lika.common.models.dtos.*
 import li.lika.core.services.DeeplinkService
 import li.lika.core.services.EngagementService
+import li.lika.core.services.LinkCheckService
 import li.lika.common.security.LikaPrincipal
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
@@ -19,7 +21,7 @@ import org.springframework.web.bind.annotation.*
  */
 @RequestMapping("/api/links", "/api/admin/links")
 @RestController
-class ApiLinksController(private val deeplinkService: DeeplinkService, private val engagement: EngagementService) {
+class ApiLinksController(private val deeplinkService: DeeplinkService, private val engagement: EngagementService, private val linkCheck: LinkCheckService) {
 
     @GetMapping("/sync")
     fun getAll(@RequestParam domainId: String, @AuthenticationPrincipal p: LikaPrincipal): List<Deeplink> {
@@ -64,6 +66,15 @@ class ApiLinksController(private val deeplinkService: DeeplinkService, private v
     @GetMapping("{id}")
     fun getOneById(@PathVariable id: String, @AuthenticationPrincipal p: LikaPrincipal): Deeplink {
         return deeplinkService.findOne(p, id)
+    }
+
+    /** Calls the destination of the link (from the API server) to tell whether it still works. Up to ~1 min with redirects. */
+    @GetMapping("{id}/check")
+    fun check(@PathVariable id: String, @AuthenticationPrincipal p: LikaPrincipal): LinkCheck {
+        val link = deeplinkService.findOne(p, id)
+        val target = link.targetUrl.orEmpty()
+        val result = linkCheck.check(target)
+        return LinkCheck(link.id, target, result.health, result.status, result.reason)
     }
 
     @GetMapping("slug/{slug}")

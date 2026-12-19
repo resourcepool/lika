@@ -167,6 +167,16 @@ export type EngagementReport = {
 }
 
 /** Links created over a year ago, without visit since `since` */
+/** Whether the destination of a link still works, as the API found it */
+export type LinkCheck = {
+  id: string
+  targetUrl: string
+  /** dead: unknown domain, connection refused, 404 or 410. unknown: timeout, server error, blocked, not a web address */
+  health: "alive" | "dead" | "unknown"
+  status: number | null
+  reason: string
+}
+
 export type UnusedLinks = {
   since: string
   trackedSince: string

@@ -206,3 +206,50 @@ test("links unused for a year are found and deleted from the cleanup", async ({ 
   await expect(links).toHaveCount(3)
   await expect(links.filter({ hasText: "/forgotten" })).toHaveCount(0)
 })
+
+test("the cleanup finds dead links one by one, and only lets cancel meanwhile", async ({ page }) => {
+  const domain = await createDomain()
+  const old = (slug: string, targetUrl: string) => ({ targetUrl, slug, createdDateTime: "2024-01-15T10:00:00Z", lastUpdateDateTime: "2024-01-15T10:00:00Z" })
+  await apiCall("/api/admin/archive/import", {
+    method: "POST",
+    body: {
+      version: 3,
+      domains: [{ host: domain.host, apiBaseUrl: `https://${domain.host}`, links: [old("vanished", "https://vanished-site.invalid/page"), old("app-only", "myapp://open/42")] }],
+    },
+  })
+
+  // Checks answer slowly, to see the dialog while they run
+  let release: () => void = () => undefined
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route("**/bff/api/links/*/check", async (route) => {
+    await held
+    await route.continue()
+  })
+
+  await signIn(page)
+  await page.goto(`/links?domain=${domain.id}`)
+  await page.getByRole("button", { name: "Clean up" }).click()
+  const dialog = page.getByRole("dialog", { name: "Clean up unused links" })
+  await expect(dialog.locator("tbody tr")).toHaveCount(2)
+
+  await dialog.getByRole("button", { name: "Find dead links" }).click()
+  await expect(dialog.getByRole("progressbar", { name: "Dead link check" })).toBeVisible()
+  await expect(dialog).toContainText("Checking 1 of 2")
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeDisabled()
+  await expect(dialog.getByLabel("Select /vanished")).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeVisible()
+  // Cancelled: nothing else was checked
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(dialog.getByRole("button", { name: "Find dead links" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeEnabled()
+
+  release()
+  await dialog.getByRole("button", { name: "Find dead links" }).click()
+  await expect(dialog.getByRole("button", { name: "Find dead links" })).toBeVisible({ timeout: 30_000 })
+  await expect(dialog.getByLabel("Select /vanished")).toBeChecked()
+  await expect(dialog.getByLabel("Select /app-only")).not.toBeChecked()
+  await expect(dialog.locator('[data-health="dead"]')).toContainText("does not exist")
+  await expect(dialog.locator('[data-health="unknown"]')).toContainText("Not a web address")
+  await expect(dialog.getByRole("button", { name: "Delete 1 link" })).toBeEnabled()
+})
