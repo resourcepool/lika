@@ -200,11 +200,24 @@ test("links unused for a year are found and deleted from the cleanup", async ({ 
   await dialog.getByRole("button", { name: "Delete 1 link" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click()
   await expect(rows).toHaveCount(1)
-  await dialog.getByRole("button", { name: "Done" }).click()
+
+  // Without the filter on visits: every link, recent and visited ones included
+  await dialog.getByRole("switch", { name: "Only links without visits for a year" }).click()
+  const every = page.getByRole("dialog", { name: "Clean up links" })
+  const allRows = every.getByRole("table", { name: "Links" }).locator("tbody tr")
+  await expect(allRows).toHaveCount(3)
+  await expect(every).toContainText("/popular")
+  await expect(every).not.toContainText("Lika counts visits since")
+  await every.getByLabel("Select /recent").click()
+  await every.getByRole("button", { name: "Delete 1 link" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click()
+  await expect(allRows).toHaveCount(2)
+  await every.getByRole("button", { name: "Done" }).click()
 
   const links = page.getByRole("row").filter({ hasText: domain.host })
-  await expect(links).toHaveCount(3)
+  await expect(links).toHaveCount(2)
   await expect(links.filter({ hasText: "/forgotten" })).toHaveCount(0)
+  await expect(links.filter({ hasText: "/recent" })).toHaveCount(0)
 })
 
 test("the cleanup finds dead links one by one, and only lets cancel meanwhile", async ({ page }) => {

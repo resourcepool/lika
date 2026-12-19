@@ -15,6 +15,8 @@ import { EmptyState } from "@/components/app/empty-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -35,6 +37,8 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
   const session = useSession()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  // On: only links nobody visited for a year. Off: every link, to choose by hand
+  const [unusedOnly, setUnusedOnly] = useState(true)
   const [confirming, setConfirming] = useState(false)
   // Dead link search: results by link id, and progress while it runs
   const [checks, setChecks] = useState<Record<string, LinkCheck>>({})
@@ -44,8 +48,8 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
   // Closing the dialog stops the checks
   useEffect(() => () => running.current?.abort(), [])
   const unused = useQuery({
-    queryKey: ["links", "unused", domainId ?? "all"],
-    queryFn: () => api<UnusedLinks>("/api/links/unused", { query: { domainId } }),
+    queryKey: ["links", "unused", domainId ?? "all", unusedOnly],
+    queryFn: () => api<UnusedLinks>("/api/links/unused", { query: { domainId, unusedOnly } }),
   })
   const links = unused.data?.links ?? []
   const editable = (link: Link) => {
@@ -56,7 +60,14 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
   const chosen = deletable.filter((l) => selected.has(l.id))
   const scope = domainId ? (domains.find((d) => d.id === domainId)?.host ?? "this domain") : "your domains"
   // Visits are counted since Lika 0.17: until a year has passed, "unused" only covers that time
-  const partial = unused.data && unused.data.since === unused.data.trackedSince
+  const partial = unusedOnly && unused.data && unused.data.since === unused.data.trackedSince
+  const kind = unusedOnly ? "unused links" : "links"
+
+  function filterOnVisits(on: boolean) {
+    setUnusedOnly(on)
+    setSelected(new Set())
+    setChecks({})
+  }
 
   const remove = useMutation({
     mutationFn: () => api<LinkBatchResult>("/api/links/batch", { method: "POST", body: { action: "delete", ids: chosen.map((l) => l.id) } }),
@@ -117,8 +128,16 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
           onInteractOutside={(e) => checking && e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>Clean up unused links</DialogTitle>
-            <DialogDescription>Links of {scope} created over a year ago which nobody visited for a year. Select the ones to delete.</DialogDescription>
+            <DialogTitle>{unusedOnly ? "Clean up unused links" : "Clean up links"}</DialogTitle>
+            <DialogDescription>
+              {unusedOnly ? `Links of ${scope} created over a year ago which nobody visited for a year.` : `Every link of ${scope}, oldest first.`} Select the ones to delete.
+            </DialogDescription>
+            <div className="flex items-center gap-2 pt-1">
+              <Switch id="cleanup-unused-only" checked={unusedOnly} disabled={checking} onCheckedChange={filterOnVisits} />
+              <Label htmlFor="cleanup-unused-only" className="text-sm font-normal">
+                Only links without visits for a year
+              </Label>
+            </div>
           </DialogHeader>
 
           {partial && unused.data && (
@@ -175,15 +194,17 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
                 ))}
               </div>
             )}
-            {unused.isError && <EmptyState title="Could not look for unused links" description={unused.error.message} />}
-            {unused.isSuccess && links.length === 0 && <EmptyState title="Nothing to clean up" description="Every link over a year old was visited during the last year." />}
+            {unused.isError && <EmptyState title={`Could not look for ${kind}`} description={unused.error.message} />}
+            {unused.isSuccess && links.length === 0 && (
+              <EmptyState title="Nothing to clean up" description={unusedOnly ? "Every link over a year old was visited during the last year." : "There is no link yet."} />
+            )}
             {links.length > 0 && (
-              <table className="w-full text-sm" aria-label="Unused links">
+              <table className="w-full text-sm" aria-label={unusedOnly ? "Unused links" : "Links"}>
                 <thead className="sticky top-0 bg-muted text-left font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
                   <tr>
                     <th className="w-10 p-2 pl-3">
                       <Checkbox
-                        aria-label="Select every unused link"
+                        aria-label={`Select every ${unusedOnly ? "unused " : ""}link`}
                         disabled={deletable.length === 0 || checking}
                         checked={chosen.length > 0 && chosen.length === deletable.length ? true : chosen.length > 0 ? "indeterminate" : false}
                         onCheckedChange={() => toggle(deletable.map((l) => l.id), chosen.length < deletable.length)}
@@ -227,9 +248,11 @@ export function LinkCleanupDialog({ onOpenChange, domains, domainId }: Props) {
           <DialogFooter className="items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
               {unused.data && unused.data.total > links.length
-                ? `The ${links.length} oldest of ${unused.data.total} unused links: delete some to see the next ones.`
+                ? `The ${links.length} oldest of ${unused.data.total} ${kind}: delete some to see the next ones.`
                 : unused.data && links.length > 0
-                  ? `${plural(unused.data.total)} unused`
+                  ? unusedOnly
+                    ? `${plural(unused.data.total)} unused`
+                    : plural(unused.data.total)
                   : ""}
             </p>
             <div className="flex gap-2">

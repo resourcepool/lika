@@ -50,11 +50,15 @@ class ApiLinksController(private val deeplinkService: DeeplinkService, private v
 
     /**
      * Links created over a year ago and not visited for a year, oldest first, to clean up: at most 500, with their total.
-     * Without domainId, across every domain the caller can access.
+     * Without domainId, across every domain the caller can access. With unusedOnly=false, every link, visited or not.
      */
     @GetMapping("/unused")
-    fun unused(@RequestParam(required = false) domainId: String?, @AuthenticationPrincipal p: LikaPrincipal): UnusedLinks {
-        return engagement.unusedLinks(p, domainId)
+    fun unused(
+        @RequestParam(required = false) domainId: String?,
+        @RequestParam(defaultValue = "true") unusedOnly: Boolean,
+        @AuthenticationPrincipal p: LikaPrincipal
+    ): UnusedLinks {
+        return engagement.unusedLinks(p, domainId, unusedOnly)
     }
 
     /** One operation on several links, all or none */

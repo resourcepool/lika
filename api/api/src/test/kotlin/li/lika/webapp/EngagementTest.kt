@@ -165,6 +165,12 @@ class EngagementTest : ApiTestSupport() {
         assertEquals(listOf(forgotten.id), call(viewer, get("/api/links/unused"))!!["links"].values().map { it["id"].asString() })
         call(viewer, get("/api/links/unused").param("domainId", other.id), 404)
         assertTrue(call(ADMIN_TOKEN, get("/api/links/unused"))!!["links"].values().map { it["id"].asString() }.containsAll(listOf(forgotten.id, elsewhere.id)))
+
+        // Without the filter: every link of the domain, visited or recent, oldest first
+        val every = call(viewer, get("/api/links/unused").param("domainId", domain.id).param("unusedOnly", "false"))!!
+        assertEquals(3, every["total"].asInt())
+        assertEquals(setOf(forgotten.id, used.id, recent.id), every["links"].values().map { it["id"].asString() }.toSet())
+        assertEquals(recent.id, every["links"].values().last()["id"].asString())
     }
 
     @Test

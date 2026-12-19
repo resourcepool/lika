@@ -165,14 +165,15 @@ class EngagementService(
      * or of every domain the caller reads. While Lika has counted visits for less than a year, links without
      * visit since it started are listed: [UnusedLinks.since] tells which.
      */
-    fun unusedLinks(caller: LikaPrincipal, domainId: String?, now: Instant = Instant.now()): UnusedLinks {
+    /** @param unusedOnly false: every link, whatever its age and visits, for a cleanup chosen by hand */
+    fun unusedLinks(caller: LikaPrincipal, domainId: String?, unusedOnly: Boolean = true, now: Instant = Instant.now()): UnusedLinks {
         flush()
         val hosts = readableDomains(caller, domainId).map { it.host }
         val yearAgo = now.atZone(ZoneOffset.UTC).minusYears(1).toInstant()
         val trackedSince = engagementDao.trackedSince() ?: now
         val visited = engagementDao.visitedLinkIds(hosts)
         val unused = hosts.flatMap { deeplinkDao.findAllForHost(it) }
-            .filter { it.createdDateTime.toInstant().isBefore(yearAgo) && it.id !in visited }
+            .filter { !unusedOnly || (it.createdDateTime.toInstant().isBefore(yearAgo) && it.id !in visited) }
             .sortedBy { it.createdDateTime }
         return UnusedLinks(maxOf(yearAgo, trackedSince), trackedSince, unused.size, unused.take(MAX_UNUSED_LINKS))
     }
