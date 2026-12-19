@@ -60,8 +60,16 @@ export async function authorizationUrl(sso: SsoConfig, attempt: SsoAttempt): Pro
   return url.toString()
 }
 
+/** Public URL of the web interface (LIKA_WEB_URL), when set: wins over what the request headers say */
+export function configuredWebUrl(): string | undefined {
+  const url = process.env.LIKA_WEB_URL?.trim()
+  return url ? new URL(url).origin : undefined
+}
+
 /** Origin of this server as the browser sees it, possibly behind a reverse proxy */
 export function publicOrigin(headers: Headers, requestUrl: string): string {
+  const configured = configuredWebUrl()
+  if (configured) return configured
   const url = new URL(requestUrl)
   const host = headers.get("x-forwarded-host")?.split(",")[0]?.trim() ?? headers.get("host") ?? url.host
   const proto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? url.protocol.replace(":", "")

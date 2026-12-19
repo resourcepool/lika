@@ -11,6 +11,10 @@ export const SESSION_MAX_AGE = 400 * 24 * 60 * 60
  * @param protocol protocol of the request URL as seen by this server, if known
  */
 export function isSecureRequest(headers: Headers, protocol?: string): boolean {
+  const configured = process.env.LIKA_WEB_URL?.trim()
+  if (configured) {
+    return configured.startsWith("https:")
+  }
   const forwarded = headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
   if (forwarded) {
     return forwarded === "https"

@@ -35,6 +35,7 @@ The database is SQLite (a file in a volume, nothing else to run), PostgreSQL or 
 3. **Environment**: paste [`web/.env.example`](../web/.env.example):
    - `LIKA_API_URL=http://<App Name of the API>:8080`, e.g. `http://lika-api-x1y2z3:8080`. If the web interface cannot reach it, use the public URL of the API instead, e.g. `https://go.example.com`.
    - `LIKA_SESSION_SECRET`: `openssl rand -base64 48`.
+   - `LIKA_WEB_URL`: the public URL of this web interface, e.g. `https://lika.example.com`, as for the API. Redirects then use it instead of the address the container listens on.
 4. **Domains**: `lika.example.com`, container port `80`, HTTPS.
 5. **Deploy**.
 

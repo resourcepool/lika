@@ -154,9 +154,10 @@ Images start without it. Lika < 0.7 applied these defaults whenever no profile w
 |---|---|---|
 | `LIKA_API_URL` | yes | URL of the API as reachable from the web container, e.g. `http://lika-api:8080`. `API_BASE_URL` (0.5) is still read, with a warning. |
 | `LIKA_SESSION_SECRET` | yes | At least 32 random characters encrypting the session cookie, e.g. `openssl rand -base64 48`. Changing it signs everyone out. |
+| `LIKA_WEB_URL` | no | Public URL of the web interface, e.g. `https://lika.example.com`: the same value as `LIKA_WEB_URL` of the API. Used for redirects (after single sign-on, to the sign-in page), the single sign-on redirect URI, and the `Secure` flag of the cookies. Unset: taken from the request headers. |
 | `PORT` | no | 80 in the image, 3000 otherwise |
 
-The server refuses to start without the required ones. Behind a TLS-terminating reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host`: the cookies are then marked `Secure`, and the single sign-on redirect URI uses the public host.
+The server refuses to start without the required ones. Behind a TLS-terminating reverse proxy, set `LIKA_WEB_URL`, or forward `X-Forwarded-Proto` and `X-Forwarded-Host`: the cookies are then marked `Secure`, and the single sign-on redirect URI uses the public host.
 
 ## End-to-end tests
 

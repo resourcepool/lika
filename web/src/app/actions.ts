@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { PASSWORD_MIN_LENGTH, authConfig, needsRenewal, renewSession } from "@/lib/auth"
 import { clearSession, encryptPayload, getSession, saveSession, sessionFromTokens, type Session } from "@/lib/session"
-import { SSO_COOKIE, authorizationUrl, newAttempt, publicOrigin, ssoCookieOptions, type SsoAttempt } from "@/lib/sso"
+import { SSO_COOKIE, authorizationUrl, configuredWebUrl, newAttempt, publicOrigin, ssoCookieOptions, type SsoAttempt } from "@/lib/sso"
 import { likaJson, type ApiFailure } from "@/lib/lika-api"
 import { isSecureRequest } from "@/lib/session-cookie"
 import type { AuthTokens } from "@/lib/types"
@@ -113,7 +113,7 @@ async function joinWithSso(joining: Pick<SsoAttempt, "invitation" | "setupToken"
   if (!config?.sso) return { error: "Single sign-on is not configured." }
   const h = await headers()
   // A server action is posted by the page: its Origin is the one the browser sees
-  const attempt = newAttempt(h.get("origin") ?? publicOrigin(h, `http://${h.get("host")}`), next, joining)
+  const attempt = newAttempt(configuredWebUrl() ?? h.get("origin") ?? publicOrigin(h, `http://${h.get("host")}`), next, joining)
   ;(await cookies()).set(SSO_COOKIE, await encryptPayload(attempt), ssoCookieOptions(isSecureRequest(h)))
   redirect(await authorizationUrl(config.sso, attempt))
 }

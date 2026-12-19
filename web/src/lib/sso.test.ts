@@ -51,4 +51,14 @@ describe("single sign-on", () => {
     expect(publicUrl("/admin/domains", behindProxy, "http://0.0.0.0:80/auth/callback?code=c").toString()).toBe("https://admin.example.com/admin/domains")
     expect(publicUrl("/setup?error=x", new Headers(), "http://localhost:3000/auth/callback").toString()).toBe("http://localhost:3000/setup?error=x")
   })
+
+  it("prefers the public URL of the configuration (LIKA_WEB_URL) to the request headers", () => {
+    process.env.LIKA_WEB_URL = "https://admin.example.com/"
+    try {
+      expect(publicUrl("/admin/domains", new Headers({ host: "0.0.0.0:80" }), "http://0.0.0.0:80/auth/callback").toString()).toBe("https://admin.example.com/admin/domains")
+      expect(publicOrigin(new Headers({ "x-forwarded-host": "other.test" }), "http://0.0.0.0:80/")).toBe("https://admin.example.com")
+    } finally {
+      delete process.env.LIKA_WEB_URL
+    }
+  })
 })
